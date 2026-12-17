@@ -1,0 +1,343 @@
+<!DOCTYPE html>
+<html lang="th" style="background:#060913;color:#f8fafc;margin:0;padding:0;overflow:hidden;">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>ศึกดวลดาบนักรบเงารัตติกาล 3D — Grandmaster Edition</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@400;600;700;800;900&family=Noto+Sans+Thai:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+    <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+
+  <!-- Strict Two-Canvas Isolation -->
+  <canvas id="fallback-canvas"></canvas>
+  <canvas id="webgl-canvas" class="canvas-hidden"></canvas>
+
+  <!-- Screen Effects -->
+  <div id="fever-vignette"></div>
+  <div id="damage-vignette"></div>
+  <div id="floating-damage-layer"></div>
+  <div id="banner-layer" class="hidden">
+    <div id="banner-text" class="banner-box">เริ่มสู้!</div>
+  </div>
+  <div id="toast-layer"></div>
+
+  <!-- ==================== MATCH HUD ==================== -->
+  <div id="hud-layer" class="hidden">
+    <div class="hud-top">
+      <div class="hud-strip">
+        <div class="hud-badges">
+          <span id="hud-mode-badge" class="hud-badge">⚔️ ดวลเดี่ยว 1v1</span>
+          <span id="hud-extra-badge" class="hud-badge hud-badge-amber hidden">เวฟที่ 1</span>
+          <button type="button" id="engine-status-badge" onclick="window.toggleRenderer()" class="engine-btn" title="คลิกเพื่อสลับโหมด 2.5D HD / 3D WebGL">โหมด 2.5D HD</button>
+        </div>
+
+        <div id="training-controls" class="dummy-bar hidden">
+          <span style="font-size:11px;color:#94a3b8;font-weight:700;padding:0 4px;">หุ่นฝึก:</span>
+          <button type="button" id="dummy-stand" onclick="window.setDummyMode('stand')" class="dummy-btn active">ยืนนิ่ง</button>
+          <button type="button" id="dummy-guard" onclick="window.setDummyMode('guard')" class="dummy-btn">ตั้งการ์ด</button>
+          <button type="button" id="dummy-attack" onclick="window.setDummyMode('attack')" class="dummy-btn">สวนกลับ</button>
+          <button type="button" id="dummy-gentle" onclick="window.setDummyMode('gentle')" class="dummy-btn">อ่อนโยน</button>
+          <button type="button" onclick="window.resetTrainingState()" class="dummy-btn" style="color:#6ee7b7;">รีเซ็ต</button>
+        </div>
+
+        <div class="hud-badges">
+          <button type="button" id="btn-hud-pad" onclick="window.toggleControls()" class="engine-btn">🎮 ปุ่มจอ</button>
+          <button type="button" id="btn-hud-sfx" onclick="window.toggleSFX()" class="engine-btn" style="color:#67e8f9;">🔊 SFX</button>
+          <button type="button" id="btn-hud-bgm" onclick="window.toggleBGM()" class="engine-btn" style="color:#fcd34d;">🎵 BGM</button>
+          <button type="button" onclick="window.togglePause()" class="engine-btn" style="color:#ffffff;">⏸️ หยุด</button>
+        </div>
+      </div>
+
+      <!-- Combat HUD Bars -->
+      <div id="combat-hud-bars" class="combat-bars">
+        <div class="fighter-bar-col">
+          <div class="bar-head">
+            <div class="dot-name">
+              <span id="p1-hud-dot" class="color-dot" style="background:#00e5ff;box-shadow:0 0 8px #00e5ff;"></span>
+              <span id="p1-hud-name">นักรบเงา (P1)</span>
+              <div id="p1-round-dots" class="round-dots">
+                <span class="round-dot"></span><span class="round-dot"></span>
+              </div>
+            </div>
+            <span id="p1-hp-text" style="color:#67e8f9;">100 / 100</span>
+          </div>
+          <div class="hp-track">
+            <div id="p1-hp-trail" class="hp-trail" style="left:2px;width:calc(100% - 4px);"></div>
+            <div id="p1-hp-bar" class="hp-fill" style="width:100%;background:linear-gradient(90deg,#1d4ed8,#00e5ff);"></div>
+          </div>
+          <div class="sub-gauges">
+            <div class="guard-track" title="เกจป้องกัน"><div id="p1-guard-bar" class="guard-fill" style="width:100%;"></div></div>
+            <div id="p1-spirit-wrap" class="spirit-track" title="เกจปราณ"><div id="p1-spirit-bar" class="spirit-fill" style="width:0%;"></div></div>
+            <span id="p1-spirit-label" class="spirit-pct" style="text-align:right;">0%</span>
+          </div>
+        </div>
+
+        <div class="timer-box">
+          <span id="hud-round-label" class="timer-label">ยกที่ 1</span>
+          <span id="hud-timer-text" class="timer-val">99</span>
+        </div>
+
+        <div class="fighter-bar-col">
+          <div class="bar-head">
+            <span id="p2-hp-text" style="color:#fb7185;">100 / 100</span>
+            <div class="dot-name">
+              <div id="p2-round-dots" class="round-dots" style="margin-left:0;margin-right:4px;">
+                <span class="round-dot"></span><span class="round-dot"></span>
+              </div>
+              <span id="p2-hud-name">อสูรเงา (AI)</span>
+              <span id="p2-hud-dot" class="color-dot" style="background:#ff453a;box-shadow:0 0 8px #ff453a;"></span>
+            </div>
+          </div>
+          <div class="hp-track" style="display:flex;justify-content:flex-end;">
+            <div id="p2-hp-trail" class="hp-trail" style="right:2px;width:calc(100% - 4px);"></div>
+            <div id="p2-hp-bar" class="hp-fill" style="width:100%;background:linear-gradient(270deg,#b91c1c,#ff453a);"></div>
+          </div>
+          <div class="sub-gauges">
+            <span id="p2-spirit-label" class="spirit-pct" style="text-align:left;">0%</span>
+            <div id="p2-spirit-wrap" class="spirit-track" style="display:flex;justify-content:flex-end;"><div id="p2-spirit-bar" class="spirit-fill" style="width:0%;"></div></div>
+            <div class="guard-track" style="display:flex;justify-content:flex-end;"><div id="p2-guard-bar" class="guard-fill" style="width:100%;"></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Runner HUD Bars -->
+      <div id="runner-hud-bars" class="runner-hud hidden">
+        <div class="runner-stats">
+          <div class="r-stat"><span class="r-lbl">เกราะพลังงาน</span><span id="runner-shields" class="r-val" style="color:#22d3ee;">♦ ♦ ♦</span></div>
+          <div class="r-stat"><span class="r-lbl">ระยะทาง</span><span id="runner-dist-text" class="r-val">0 m</span></div>
+          <div class="r-stat"><span class="r-lbl">ตัวคูณ</span><span id="runner-mult-text" class="r-val" style="color:#fbbf24;">x1</span></div>
+          <div class="r-stat"><span class="r-lbl">ความเร็ว</span><span id="runner-speed-text" class="r-val" style="color:#fb7185;">1.0x</span></div>
+          <div class="r-stat"><span class="r-lbl">โซน</span><span id="runner-zone-text" class="r-val" style="font-size:13px;color:#67e8f9;">สังเวียนศิลาแสงจันทร์</span></div>
+          <span id="runner-fever-badge" class="hud-badge hud-badge-amber hidden">🔥 FEVER คลั่งแสงจันทร์!</span>
+        </div>
+        <div style="text-align:right;">
+          <div class="r-lbl">คะแนนรวม</div>
+          <div id="runner-score-text" class="r-val" style="font-size:22px;color:#67e8f9;">0</div>
+        </div>
+      </div>
+
+      <!-- Live Combo & Style Rank Tracker -->
+      <div id="combo-box">
+        <span id="style-rank-badge">D</span>
+        <div>
+          <span id="combo-num" style="font-size:20px;font-weight:900;color:#67e8f9;">2</span>
+          <span style="font-size:12px;font-weight:700;margin-left:3px;">ฮิต!</span>
+          <span id="combo-dmg-label" style="font-size:12px;font-weight:800;color:#fcd34d;margin-left:6px;">• 18 DMG</span>
+          <span id="max-combo-label" class="hidden" style="font-size:11px;color:#6ee7b7;margin-left:6px;">(สูงสุด: 0)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bottom Touch Controls -->
+    <div id="touch-controls">
+      <div class="ctrl-cluster">
+        <button type="button" id="ctrl-left" class="ctrl-btn">◀ ซ้าย</button>
+        <button type="button" id="ctrl-right" class="ctrl-btn">ขวา ▶</button>
+      </div>
+      <div id="combat-action-btns" class="ctrl-cluster" style="justify-content:flex-end;">
+        <button type="button" id="ctrl-ult" class="ctrl-btn ctrl-ult">⚡ ผ่าจันทร์</button>
+        <button type="button" id="ctrl-guard" class="ctrl-btn ctrl-guard">🛡️ การ์ด</button>
+        <button type="button" id="ctrl-dash" class="ctrl-btn ctrl-dash">💨 หลบ</button>
+        <button type="button" id="ctrl-light" class="ctrl-btn ctrl-light">⚔️ ฟันเบา</button>
+        <button type="button" id="ctrl-heavy" class="ctrl-btn ctrl-heavy">🗡️ ฟันหนัก</button>
+      </div>
+      <div id="runner-action-btns" class="ctrl-cluster hidden" style="justify-content:flex-end;">
+        <button type="button" id="run-ctrl-slide" class="ctrl-btn ctrl-guard">⬇️ สไลด์</button>
+        <button type="button" id="run-ctrl-jump" class="ctrl-btn ctrl-jump">⬆️ กระโดด</button>
+        <button type="button" id="run-ctrl-slash" class="ctrl-btn ctrl-slash">⚔️ ฟัน</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MAIN MENU ==================== -->
+  <div id="main-menu">
+    <div class="menu-card">
+      <div class="menu-top">
+        <div class="menu-title-wrap">
+          <span class="menu-badge">⚔️ Grandmaster Edition • มุมกล้องนิ่งสบายตาไม่ลายตา</span>
+          <h1 class="menu-title">ศึกดวลดาบนักรบเงารัตติกาล 3D</h1>
+        </div>
+        <div class="menu-quick">
+          <button type="button" onclick="window.openWeaponShop()" class="chip-btn" style="border-color:rgba(251,191,36,.55);color:#fde68a;background:rgba(120,53,15,.28);">⚔️ ร้านอาวุธ</button>
+          <button type="button" onclick="window.openStats()" class="chip-btn chip-btn-amber">🏆 สถิติ & ความสำเร็จ</button>
+          <button type="button" id="btn-menu-quality" onclick="window.cycleQuality()" class="chip-btn">⚙️ กราฟิก: สูง</button>
+          <button type="button" id="btn-menu-sfx" onclick="window.toggleSFX()" class="chip-btn chip-btn-cyan">🔊 SFX</button>
+          <button type="button" id="btn-menu-bgm" onclick="window.toggleBGM()" class="chip-btn chip-btn-amber">🎵 BGM</button>
+        </div>
+      </div>
+
+      <div class="selector-grid">
+        <div class="selector-col">
+          <span style="font-size:12px;font-weight:700;color:#67e8f9;">P1: <span id="p1-color-label" style="color:#fff;">นินจาสายฟ้าคราม</span></span>
+          <div class="swatch-row">
+            <button type="button" onclick="window.selectArmor('p1','azure')" data-side="p1" data-color="azure" class="swatch-btn p1-swatch" title="นินจาสายฟ้าคราม" style="background:linear-gradient(135deg,#1d4ed8,#00e5ff);"></button>
+            <button type="button" onclick="window.selectArmor('p1','crimson')" data-side="p1" data-color="crimson" class="swatch-btn p1-swatch" title="โชกุนเพลิงสุริยัน" style="background:linear-gradient(135deg,#b91c1c,#ff5722);"></button>
+            <button type="button" onclick="window.selectArmor('p1','emerald')" data-side="p1" data-color="emerald" class="swatch-btn p1-swatch" title="นักรบมรกตอสูร" style="background:linear-gradient(135deg,#047857,#00e676);"></button>
+            <button type="button" onclick="window.selectArmor('p1','amethyst')" data-side="p1" data-color="amethyst" class="swatch-btn p1-swatch" title="จอมยุทธ์ม่วงดารา" style="background:linear-gradient(135deg,#6d28d9,#e879f9);"></button>
+            <button type="button" onclick="window.selectArmor('p1','solar')" data-side="p1" data-color="solar" class="swatch-btn p1-swatch" title="ราชันย์ทองคำขาว" style="background:linear-gradient(135deg,#f8fafc,#fbbf24);"></button>
+            <button type="button" onclick="window.selectArmor('p1','obsidian')" data-side="p1" data-color="obsidian" class="swatch-btn p1-swatch" title="ยมทูตออบซิเดียน" style="background:linear-gradient(135deg,#18181b,#a855f7);"></button>
+          </div>
+        </div>
+        <div class="selector-col">
+          <span style="font-size:12px;font-weight:700;color:#fb7185;">P2/AI: <span id="p2-color-label" style="color:#fff;">โชกุนเพลิงสุริยัน</span></span>
+          <div class="swatch-row">
+            <button type="button" onclick="window.selectArmor('p2','azure')" data-side="p2" data-color="azure" class="swatch-btn p2-swatch" title="นินจาสายฟ้าคราม" style="background:linear-gradient(135deg,#1d4ed8,#00e5ff);"></button>
+            <button type="button" onclick="window.selectArmor('p2','crimson')" data-side="p2" data-color="crimson" class="swatch-btn p2-swatch" title="โชกุนเพลิงสุริยัน" style="background:linear-gradient(135deg,#b91c1c,#ff5722);"></button>
+            <button type="button" onclick="window.selectArmor('p2','emerald')" data-side="p2" data-color="emerald" class="swatch-btn p2-swatch" title="นักรบมรกตอสูร" style="background:linear-gradient(135deg,#047857,#00e676);"></button>
+            <button type="button" onclick="window.selectArmor('p2','amethyst')" data-side="p2" data-color="amethyst" class="swatch-btn p2-swatch" title="จอมยุทธ์ม่วงดารา" style="background:linear-gradient(135deg,#6d28d9,#e879f9);"></button>
+            <button type="button" onclick="window.selectArmor('p2','solar')" data-side="p2" data-color="solar" class="swatch-btn p2-swatch" title="ราชันย์ทองคำขาว" style="background:linear-gradient(135deg,#f8fafc,#fbbf24);"></button>
+            <button type="button" onclick="window.selectArmor('p2','obsidian')" data-side="p2" data-color="obsidian" class="swatch-btn p2-swatch" title="ยมทูตออบซิเดียน" style="background:linear-gradient(135deg,#18181b,#a855f7);"></button>
+          </div>
+        </div>
+        <div class="selector-col">
+          <span style="font-size:12px;font-weight:700;color:#fcd34d;">🏯 เลือกสนามต่อสู้</span>
+          <div class="arena-row">
+            <button type="button" onclick="window.selectArena('moonlit')" data-arena="moonlit" class="arena-btn active">แสงจันทร์</button>
+            <button type="button" onclick="window.selectArena('crimson')" data-arena="crimson" class="arena-btn">โลหิต</button>
+            <button type="button" onclick="window.selectArena('jade')" data-arena="jade" class="arena-btn">มรกต</button>
+            <button type="button" onclick="window.selectArena('astral')" data-arena="astral" class="arena-btn">สุริยันทอง</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="diff-row">
+        <span style="font-size:12px;font-weight:700;color:#94a3b8;">ความยาก AI:</span>
+        <button type="button" onclick="window.selectDifficulty('easy')" data-diff="easy" class="diff-btn">ง่าย</button>
+        <button type="button" onclick="window.selectDifficulty('medium')" data-diff="medium" class="diff-btn active">ปานกลาง</button>
+        <button type="button" onclick="window.selectDifficulty('hard')" data-diff="hard" class="diff-btn">ยาก</button>
+        <button type="button" onclick="window.selectDifficulty('nightmare')" data-diff="nightmare" class="diff-btn" style="color:#fb7185;">ฝันร้าย</button>
+      </div>
+
+      <div class="mode-grid">
+        <button type="button" onclick="window.startMode('runner')" class="mode-card featured">
+          <div class="mode-card-head">
+            <span class="mode-name" style="color:#e9d5ff;">🏃 วิ่งฝ่าดงอาถรรพ์</span>
+            <span id="menu-best-runner" class="mode-pill" style="background:rgba(192,132,252,0.28);color:#f3e8ff;">สถิติ: 0</span>
+          </div>
+          <p class="mode-desc">ความเร็วสูง 5 แพตเทิร์น แถบเตือนเลน เฉียดตาย & โหมด Fever x8</p>
+        </button>
+
+        <button type="button" onclick="window.startMode('duel')" class="mode-card">
+          <div class="mode-card-head">
+            <span class="mode-name" style="color:#67e8f9;">⚔️ ดวลเดี่ยว 1v1</span>
+            <span class="mode-pill">2 ใน 3 ยก</span>
+          </div>
+          <p class="mode-desc">พิธีชักดาบก่อนเริ่ม, ปัดดาบสมบูรณ์, เด้งกำแพง & ผ่าจันทร์ทมิฬ</p>
+        </button>
+
+        <button type="button" onclick="window.startMode('survival')" class="mode-card">
+          <div class="mode-card-head">
+            <span class="mode-name" style="color:#fb7185;">🔥 เอาชีวิตรอด</span>
+            <span id="menu-best-wave" class="mode-pill" style="background:rgba(244,63,94,0.22);color:#fecdd3;">เวฟ: 0</span>
+          </div>
+          <p class="mode-desc">สู้ไม่จำกัดเวฟ ฟื้น HP 25% ต่อเวฟ ศัตรูเปลี่ยนเกราะสีใหม่</p>
+        </button>
+
+        <button type="button" onclick="window.startMode('timeattack')" class="mode-card">
+          <div class="mode-card-head">
+            <span class="mode-name" style="color:#fcd34d;">⏳ จับเวลา 60s</span>
+            <span id="menu-best-kills" class="mode-pill" style="background:rgba(251,191,36,0.22);color:#fef08a;">สถิติ: 0</span>
+          </div>
+          <p class="mode-desc">กำจัดศัตรูที่เกิดใหม่ต่อเนื่องให้มากที่สุดใน 60 วินาที</p>
+        </button>
+
+        <button type="button" onclick="window.startMode('versus2p')" class="mode-card">
+          <div class="mode-card-head">
+            <span class="mode-name" style="color:#a5b4fc;">👥 เล่น 2 คน จอเดียว</span>
+            <span class="mode-pill" style="background:rgba(129,140,248,0.22);color:#c7d2fe;">2P Local</span>
+          </div>
+          <p class="mode-desc">P1 (WASD+FGH+E+Space) ดวลกับ P2 (ลูกศร+JKL+U+Enter)</p>
+        </button>
+
+        <button type="button" onclick="window.startMode('training')" class="mode-card">
+          <div class="mode-card-head">
+            <span class="mode-name" style="color:#6ee7b7;">🥋 โหมดฝึกซ้อม</span>
+            <span class="mode-pill" style="background:rgba(16,185,129,0.22);color:#a7f3d0;">Dojo</span>
+          </div>
+          <p class="mode-desc">เลือดและปราณฟื้นอัตโนมัติ ฝึกคอมโบกับหุ่นฝึก 4 โหมด</p>
+        </button>
+      </div>
+
+      <div class="legend-bar">
+        <div><strong style="color:#c084fc;">🏃 วิ่งฝ่าดง:</strong> เลน <b>A/D</b> • กระโดด <b>W/Space</b> • สไลด์ <b>S/C</b> • ฟัน <b>J/K/F</b></div>
+        <div><strong style="color:#67e8f9;">⚔️ ดวลดาบ:</strong> เดิน <b>WASD</b> • ฟันเบา <b>J/F</b> • ฟันหนัก <b>K/G</b> • การ์ด <b>L/H</b> • หลบ/อิไอ <b>Space+J</b> • ไม้ตาย <b>E/U</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PAUSE MODAL ==================== -->
+  <div id="pause-modal" class="overlay-modal modal-hidden">
+    <div class="modal-card" style="max-width:360px;">
+      <h2 style="margin:0;font-size:24px;font-weight:900;">หยุดเกมชั่วคราว</h2>
+      <p style="margin:0;font-size:12px;color:#94a3b8;">เลือกคำสั่งที่ต้องการดำเนินการต่อ (กด R เพื่อเริ่มใหม่ทันที)</p>
+      <button type="button" onclick="window.resumeGame()" class="modal-btn modal-btn-primary">▶️ เล่นต่อ</button>
+      <button type="button" onclick="window.restartMatch()" class="modal-btn">🔄 เริ่มโหมดนี้ใหม่ (R)</button>
+      <button type="button" onclick="window.returnToMenu()" class="modal-btn modal-btn-danger">🏠 กลับหน้าเลือกโหมด</button>
+    </div>
+  </div>
+
+  <!-- ==================== END MODAL ==================== -->
+  <div id="end-modal" class="overlay-modal modal-hidden">
+    <div class="modal-card">
+      <div style="display:flex;align-items:center;justify-content:center;gap:16px;">
+        <span id="end-icon" style="font-size:48px;">🏆</span>
+        <div style="width:66px;height:66px;border-radius:16px;background:#020617;border:2px solid #fbbf24;display:flex;flex-direction:column;align-items:center;justify-content:center;">
+          <span style="font-size:10px;color:#94a3b8;font-weight:700;">เกรด</span>
+          <span id="end-grade" style="font-size:24px;font-weight:900;color:#fcd34d;line-height:1;">S+</span>
+        </div>
+      </div>
+      <div>
+        <h2 id="end-title" style="margin:0;font-size:22px;font-weight:900;">คุณชนะการประลอง!</h2>
+        <p id="end-subtitle" style="margin:4px 0 0;font-size:12px;color:#94a3b8;">เพลงดาบอันยอดเยี่ยม</p>
+      </div>
+      <div class="stats-grid">
+        <div><div id="end-s1-lbl" style="font-size:11px;color:#94a3b8;">ความเสียหายรวม</div><div id="end-s1-val" style="font-size:20px;font-weight:900;color:#22d3ee;">0</div></div>
+        <div><div id="end-s2-lbl" style="font-size:11px;color:#94a3b8;">คอมโบสูงสุด</div><div id="end-s2-val" style="font-size:20px;font-weight:900;color:#fcd34d;">0</div></div>
+        <div><div id="end-s3-lbl" style="font-size:11px;color:#94a3b8;">ปัดดาบสำเร็จ</div><div id="end-s3-val" style="font-size:18px;font-weight:900;color:#6ee7b7;">0</div></div>
+        <div><div id="end-s4-lbl" style="font-size:11px;color:#94a3b8;">ปะทะ / ไม้ตาย</div><div id="end-s4-val" style="font-size:18px;font-weight:900;color:#c084fc;">0 / 0</div></div>
+      </div>
+      <div id="end-record-badge" class="hidden" style="padding:7px 12px;border-radius:12px;background:rgba(16,185,129,0.18);border:1px solid rgba(52,211,153,0.55);font-size:12px;font-weight:800;color:#a7f3d0;">🌟 สถิติใหม่!</div>
+      <div id="end-new-ach" class="hidden" style="padding:8px 12px;border-radius:12px;background:rgba(245,158,11,0.18);border:1px solid rgba(251,191,36,0.55);font-size:12px;font-weight:700;color:#fde68a;"></div>
+      <div style="display:flex;gap:8px;">
+        <button type="button" onclick="window.restartMatch()" class="modal-btn modal-btn-primary">🔄 เล่นอีกครั้ง (R)</button>
+        <button type="button" onclick="window.returnToMenu()" class="modal-btn">🏠 กลับหน้าเมนู</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== WEAPON SHOP ==================== -->
+  <div id="weapon-shop-modal" class="overlay-modal modal-hidden">
+    <div class="modal-card weapon-shop-card">
+      <div class="weapon-shop-head">
+        <div>
+          <span class="menu-badge">คลังอาวุธ P1</span>
+          <h2 style="margin:6px 0 0;font-size:22px;font-weight:900;color:#fcd34d;">ร้านอาวุธ 10 แบบ</h2>
+        </div>
+        <button type="button" onclick="window.closeWeaponShop()" class="chip-btn">ปิด ✕</button>
+      </div>
+      <div id="weapon-list" class="weapon-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== STATS & ACHIEVEMENTS MODAL ==================== -->
+  <div id="stats-modal" class="overlay-modal modal-hidden">
+    <div class="modal-card modal-card-wide">
+      <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #1e293b;padding-bottom:8px;">
+        <h2 style="margin:0;font-size:20px;font-weight:900;color:#fcd34d;">🏆 สถิติตลอดชีพ & ความสำเร็จทั้ง 10 รายการ</h2>
+        <button type="button" onclick="window.closeStats()" class="chip-btn">ปิด ✕</button>
+      </div>
+      <div id="lifetime-stats-grid" class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;"></div>
+      <div id="achievements-list" class="ach-grid"></div>
+    </div>
+  </div>
+
+  <!-- ==================== SCRIPT 1: Immediate UI & Complete State ==================== -->
+  <script src="./ui.js"></script>
+
+  <!-- ==================== SCRIPT 2: Painterly 2.5D HD + Verified Three.js r128 ==================== -->
+  <script src="./main.js"></script>
+</body>
+</html>
