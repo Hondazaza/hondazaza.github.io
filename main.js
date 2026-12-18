@@ -659,6 +659,17 @@
       }
 
       function drawRunnerScene2D(ctx, w, h, st) {
+        const groundY = h * 0.80;
+        const skyTop = h * 0.08;
+        ctx.fillStyle = st.skyTop || '#06152d'; ctx.fillRect(0, 0, w, groundY);
+        ctx.fillStyle = st.floor || '#1a5570'; ctx.fillRect(0, groundY, w, h - groundY);
+
+        const offset = Runner.trackOffset % 180;
+        ctx.strokeStyle = 'rgba(125,211,252,0.35)'; ctx.lineWidth = 2;
+        for (let x = -180 + offset; x < w + 180; x += 180) {
+          ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x - 58, h); ctx.stroke();
+        }
+
         const hy = h * 0.34, by = h * 0.96, topW = w * 0.12, botW = Math.min(w * 0.34, 300);
         ctx.fillStyle = st.floor;
         ctx.beginPath();
@@ -698,11 +709,13 @@
           ctx.closePath(); ctx.fill();
         }
 
-        const sorted = Runner.entities.slice().sort((a, b) => a.z - b.z);
+        const sorted = Runner.entities.slice().sort((a, b) => b.z - a.z);
         for (let i = 0; i < sorted.length; i++) {
           const ent = sorted[i]; if (!ent || ent.broken) continue;
-          const pt = pTrack(ent.lane * LANE_WIDTH, 0, ent.z);
-          const sc = safeRad(Math.min(1.05, Math.max(0.88, pt.sc)));
+          const progress = Math.max(0, Math.min(1, 1 + ent.z / 54));
+          const screenX = w - progress * (w * 0.78);
+          const sc = Math.max(0.90, Math.min(1.18, w / 1000));
+          const pt = { sx:screenX, sy:groundY, sc:sc };
           if (ent.type === 'ORB' || ent.type === 'SHIELD_ORB' || ent.type === 'THUNDER_ORB') {
             ctx.fillStyle = ent.type === 'SHIELD_ORB' ? '#00e676' : ent.type === 'THUNDER_ORB' ? '#fde047' : '#00e5ff';
             ctx.beginPath(); ctx.arc(pt.sx, pt.sy - 38 * sc, safeRad(14 * sc), 0, Math.PI * 2); ctx.fill();
@@ -1557,7 +1570,7 @@
       /* Runner Turbo Controls & Mechanics (Near-Miss Graze + Fever Mode) */
       function runnerLane(d) {
         if (window.GameState.mode !== 'runner' || !window.GameState.active || window.GameState.paused || Runner.shields <= 0) return;
-        const n = Math.max(-1, Math.min(1, Runner.lane + d)); if (n !== Runner.lane) { Runner.lane = n; SoundFX.dash(); }
+        if (d < 0) runnerJump(); else runnerSlide();
       }
       function runnerJump() {
         if (window.GameState.mode !== 'runner' || !window.GameState.active || window.GameState.paused || Runner.shields <= 0) return;
@@ -1573,26 +1586,26 @@
       }
 
       function spawnRunnerWave() {
-        const lanes = [-1, 0, 1], wi = Runner.waveIndex++, pat = wi % 5;
+        const lanes = [0], wi = Runner.waveIndex++, pat = wi % 5;
         const safe = lanes[Math.floor(Math.random() * 3)];
         const lowTypes = ['LOW', 'AXE', 'RIFT'];
         // เริ่มด้วยรูปแบบง่าย ๆ และค่อยเพิ่มอุปสรรคเมื่อผู้เล่นวิ่งไกลขึ้น
         if (Runner.distance < 150) {
-          Runner.entities.push({ type: 'ORB', lane: safe, z: -54, broken: false });
-          Runner.entities.push({ type: 'ORB', lane: safe, z: -61, broken: false });
-          if (Runner.shields < 3 && wi % 4 === 0) Runner.entities.push({ type: 'SHIELD_ORB', lane: safe, z: -68, broken: false });
+          Runner.entities.push({ type: 'ORB', lane: 0, z: -54, broken: false });
+          Runner.entities.push({ type: 'ORB', lane: 0, z: -61, broken: false });
+          if (Runner.shields < 3 && wi % 4 === 0) Runner.entities.push({ type: 'SHIELD_ORB', lane: 0, z: -68, broken: false });
           return;
         }
         if (pat === 0) {
           for (const ln of lanes) {
             if (ln === safe) {
               const r = Math.random();
-              Runner.entities.push({ type: (r < 0.12 && Runner.shields < 3) ? 'SHIELD_ORB' : (r < 0.2 ? 'THUNDER_ORB' : 'ORB'), lane: ln, z: -54, broken: false });
-            } else Runner.entities.push({ type: 'PILLAR', lane: ln, z: -54, broken: false });
+              Runner.entities.push({ type: (r < 0.12 && Runner.shields < 3) ? 'SHIELD_ORB' : (r < 0.2 ? 'THUNDER_ORB' : 'ORB'), lane: 0, z: -54, broken: false });
+            } else Runner.entities.push({ type: 'PILLAR', lane: 0, z: -54, broken: false });
           }
         } else if (pat === 1) {
           const mix = [lowTypes[Math.floor(Math.random() * lowTypes.length)], 'HIGH', 'CRYSTAL'].sort(() => Math.random() - 0.5);
-          for (let i = 0; i < 3; i++) Runner.entities.push({ type: mix[i], lane: lanes[i], z: -54, broken: false });
+          for (let i = 0; i < 3; i++) Runner.entities.push({ type: mix[i], lane: 0, z: -54 - i * 4, broken: false });
         } else if (pat === 2) {
           for (const ln of lanes) {
             if (ln !== safe) Runner.entities.push({ type: 'PILLAR', lane: ln, z: -52, broken: false });
@@ -1600,22 +1613,22 @@
           Runner.nextWaveGap += 4.5;
         } else if (pat === 3) {
           for (const ln of lanes) {
-            if (ln === safe) for (let k = 0; k < 3; k++) Runner.entities.push({ type: 'CRYSTAL', lane: ln, z: -52 - k * 3.4, broken: false });
+            if (ln === safe) for (let k = 0; k < 3; k++) Runner.entities.push({ type: 'CRYSTAL', lane: 0, z: -52 - k * 3.4, broken: false });
             else Runner.entities.push({ type: 'PILLAR', lane: ln, z: -54, broken: false });
           }
           Runner.nextWaveGap += 4.5;
         } else {
           for (const ln of lanes) {
-            if (ln === safe) Runner.entities.push({ type: 'KNIGHT', lane: ln, z: -54, broken: false, extraSpeed: 10 });
+            if (ln === safe) Runner.entities.push({ type: 'KNIGHT', lane: 0, z: -54, broken: false, extraSpeed: 10 });
             else Runner.entities.push({ type: 'LOW', lane: ln, z: -54, broken: false });
           }
         }
 
         if (Runner.distance >= 240 && wi % 3 === 0) {
-          Runner.entities.push({ type:'THUNDER_ORB', lane:lanes[(wi + 1) % 3], z:-68, broken:false });
+          Runner.entities.push({ type:'THUNDER_ORB', lane:0, z:-68, broken:false });
         }
         if (Runner.distance >= 420 && wi % 4 === 0) {
-          const orbLane = lanes[(wi + 2) % 3];
+          const orbLane = 0;
           Runner.entities.push({ type:'ORB', lane:orbLane, z:-74, broken:false });
           Runner.entities.push({ type:'ORB', lane:orbLane, z:-81, broken:false });
           Runner.entities.push({ type:'ORB', lane:orbLane, z:-88, broken:false });
@@ -1915,7 +1928,7 @@
 
           if (isRun) {
             Runner.reset(); Match.introTimer = 0; badge.textContent = '🏃 วิ่งฝ่าดงอาถรรพ์'; SoundFX.gong(); showBanner('ออกวิ่งฝ่าดงอาถรรพ์!');
-            if (Engine3D.ready) setActiveCanvas('3d'); else loadThreeAsync();
+            setActiveCanvas('2d');
           }
           else if (mode === 'duel') { setActiveCanvas('2d'); badge.textContent = '⚔️ ดวลเดี่ยว 1v1'; Match.timer = 99; Match.introTimer = 1.45; SoundFX.shing(); showBanner('ยกที่ 1... ชักดาบ!'); }
           else if (mode === 'survival') { badge.textContent = '🔥 เอาชีวิตรอด'; extra.classList.remove('hidden'); extra.textContent = 'เวฟที่ 1'; Match.timer = 99; Match.introTimer = 1.3; SoundFX.shing(); showBanner('เวฟที่ 1... ชักดาบ!'); }
@@ -1954,8 +1967,8 @@
       }
       bindHold('ctrl-left', 'left'); bindHold('ctrl-right', 'right'); bindHold('ctrl-guard', 'guard');
       const tap = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('pointerdown', fn); };
-      tap('ctrl-left', () => { if (window.GameState.mode === 'runner') runnerLane(-1); });
-      tap('ctrl-right', () => { if (window.GameState.mode === 'runner') runnerLane(1); });
+      tap('ctrl-left', () => { if (window.GameState.mode === 'runner') runnerJump(); });
+      tap('ctrl-right', () => { if (window.GameState.mode === 'runner') runnerSlide(); });
       tap('ctrl-light', () => triggerAction(Match.p1, 'LIGHT'));
       tap('ctrl-heavy', () => triggerAction(Match.p1, 'HEAVY'));
       tap('ctrl-ult', () => triggerAction(Match.p1, 'ULTIMATE'));
@@ -1970,8 +1983,8 @@
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
         if (window.GameState.mode === 'runner') {
           if (e.repeat) return;
-          if (e.code === 'KeyA' || e.code === 'ArrowLeft') runnerLane(-1);
-          if (e.code === 'KeyD' || e.code === 'ArrowRight') runnerLane(1);
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') runnerJump();
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') runnerSlide();
           if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') runnerJump();
           if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'KeyC') runnerSlide();
           if (e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'KeyF') runnerSlash();
@@ -2066,7 +2079,8 @@
           }
         }
 
-        if (window.GameState.activeEngine === '3d' && Engine3D.ready && window.GameState.mode === 'runner') Engine3D.render(nowSec);
+        if (window.GameState.mode === 'runner') renderFallback2D(nowSec);
+        else if (window.GameState.activeEngine === '3d' && Engine3D.ready) Engine3D.render(nowSec);
         else renderFallback2D(nowSec);
       }
 
