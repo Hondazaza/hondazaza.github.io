@@ -2115,8 +2115,8 @@
       }
       bindHold('ctrl-left', 'left'); bindHold('ctrl-right', 'right'); bindHold('ctrl-guard', 'guard');
       const tap = (id, fn) => { const el = document.getElementById(id); if (el) el.addEventListener('pointerdown', fn); };
-      tap('ctrl-left', () => { if (window.GameState.mode === 'runner') runnerJump(); });
-      tap('ctrl-right', () => { if (window.GameState.mode === 'runner') runnerSlide(); });
+      tap('ctrl-left', () => { if (window.GameState.mode === 'runner') runnerLane(-1); });
+      tap('ctrl-right', () => { if (window.GameState.mode === 'runner') runnerLane(1); });
       tap('ctrl-light', () => triggerAction(Match.p1, 'LIGHT'));
       tap('ctrl-heavy', () => triggerAction(Match.p1, 'HEAVY'));
       tap('ctrl-ult', () => triggerAction(Match.p1, 'ULTIMATE'));
@@ -2131,8 +2131,8 @@
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
         if (window.GameState.mode === 'runner') {
           if (e.repeat) return;
-          if (e.code === 'KeyA' || e.code === 'ArrowLeft') runnerJump();
-          if (e.code === 'KeyD' || e.code === 'ArrowRight') runnerSlide();
+          if (e.code === 'KeyA' || e.code === 'ArrowLeft') runnerLane(-1);
+          if (e.code === 'KeyD' || e.code === 'ArrowRight') runnerLane(1);
           if (e.code === 'KeyW' || e.code === 'ArrowUp' || e.code === 'Space') runnerJump();
           if (e.code === 'KeyS' || e.code === 'ArrowDown' || e.code === 'KeyC') runnerSlide();
           if (e.code === 'KeyJ' || e.code === 'KeyK' || e.code === 'KeyF') runnerSlash();

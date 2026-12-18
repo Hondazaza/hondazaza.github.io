@@ -459,23 +459,90 @@
     .timer-label { font-size: 10px; font-weight: 700; color: #94a3b8; white-space: nowrap; }
     .timer-val { font-size: 28px; font-weight: 900; line-height: 1; color: #f8fafc; font-variant-numeric: tabular-nums; }
 
+    .runner-hud.hidden,
+    .runner-mission-card.hidden,
+    .runner-only.hidden { display: none !important; }
+
     .runner-hud {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
-      padding: 9px 16px;
-      border-radius: 18px;
-      background: rgba(7, 12, 26, 0.9);
-      border: 1px solid rgba(192, 132, 252, 0.5);
+      padding: 8px 14px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.90);
+      border: 2px solid rgba(2, 132, 199, 0.55);
+      box-shadow: 0 8px 22px rgba(15, 23, 42, 0.18);
+      color: #0f172a;
     }
-    .runner-stats { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-    .runner-score-board { min-width: 150px; padding: 5px 9px; border-radius: 10px; border: 2px solid rgba(251,191,36,.72); background: rgba(8,47,73,.88); box-shadow: 0 8px 22px rgba(0,0,0,.45); }
-    .runner-mission-card { position: absolute; left: 14px; bottom: 90px; width: min(250px, calc(100vw - 28px)); display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 2px solid rgba(34,211,238,.7); background: rgba(6,11,26,.92); box-shadow: 0 12px 28px rgba(0,0,0,.55); font-size: 11px; }
-    .runner-mission-card strong { color: #f8fafc; }
-    .runner-mission-track { margin-top: 5px; width: 120px; height: 7px; border-radius: 99px; overflow: hidden; background: #1e293b; }
-    #runner-mission-fill { width: 0%; height: 100%; background: linear-gradient(90deg,#22d3ee,#fde047); transition: width .25s ease; }
+    .runner-stats { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .runner-hud .r-stat { display: flex; flex-direction: column; line-height: 1.15; }
+    .runner-hud .r-lbl { font-size: 10px; font-weight: 700; color: #475569; }
+    .runner-hud .r-val { font-size: 15px; font-weight: 900; color: #0f172a; }
+    .runner-score-board {
+      min-width: 138px;
+      padding: 5px 10px;
+      border-radius: 10px;
+      border: 2px solid #f59e0b;
+      background: rgba(254, 249, 195, 0.94);
+    }
+
+    .runner-mission-card {
+      position: absolute;
+      left: 12px;
+      top: 154px;
+      width: min(230px, calc(100vw - 24px));
+      display: grid;
+      grid-template-columns: 28px 1fr auto;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 10px;
+      border-radius: 10px;
+      border: 2px solid rgba(2, 132, 199, 0.65);
+      background: rgba(255, 255, 255, 0.90);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+      font-size: 11px;
+      color: #0f172a;
+    }
+    .runner-mission-card > div { min-width: 0; }
+    .runner-mission-card strong { color: #0f172a; font-size: 11px; }
+    .runner-mission-track { margin-top: 4px; width: 100%; height: 7px; border-radius: 99px; overflow: hidden; background: #cbd5e1; }
+    #runner-mission-fill { width: 0%; height: 100%; border-radius: 99px; background: linear-gradient(90deg,#0284c7,#10b981); transition: width .15s linear; }
+
+    #runner-action-btns {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 4px;
+    }
+    .run-mid-stack { display: flex; flex-direction: column; gap: 6px; }
+    .run-btn,
+    #runner-action-btns .ctrl-btn {
+      min-width: 78px;
+      min-height: 48px;
+      padding: 10px 14px;
+      font-weight: 800;
+      border-radius: 14px;
+      background: rgba(255, 255, 255, 0.90);
+      color: #0f172a;
+      border: 2px solid rgba(2, 132, 199, 0.65);
+      box-shadow: 0 6px 16px rgba(15, 23, 42, 0.18);
+    }
+    .run-jump,
+    #run-ctrl-jump { background: rgba(224, 242, 254, 0.94); border-color: #0284c7; }
+    .run-slide,
+    #run-ctrl-slide { background: rgba(254, 243, 199, 0.94); border-color: #d97706; }
+    #run-ctrl-slash { background: rgba(243, 232, 255, 0.96); border-color: #7c3aed; color: #4c1d95; }
+    @media (max-width: 560px) {
+      .runner-hud { gap: 6px; padding: 7px 9px; }
+      .runner-stats { gap: 9px; }
+      .runner-score-board { min-width: 112px; }
+      #runner-action-btns { gap: 6px; }
+      #runner-action-btns .ctrl-btn { min-width: 64px; min-height: 44px; padding: 8px; }
+    }
     .r-stat { display: flex; flex-direction: column; }
     .r-lbl { font-size: 10px; font-weight: 700; color: #94a3b8; }
     .r-val { font-size: 16px; font-weight: 900; color: #f8fafc; line-height: 1.1; font-variant-numeric: tabular-nums; }
