@@ -471,6 +471,11 @@
       border: 1px solid rgba(192, 132, 252, 0.5);
     }
     .runner-stats { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+    .runner-score-board { min-width: 150px; padding: 5px 9px; border-radius: 10px; border: 2px solid rgba(251,191,36,.72); background: rgba(8,47,73,.88); box-shadow: 0 8px 22px rgba(0,0,0,.45); }
+    .runner-mission-card { position: absolute; left: 14px; bottom: 90px; width: min(250px, calc(100vw - 28px)); display: grid; grid-template-columns: 38px 1fr auto; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; border: 2px solid rgba(34,211,238,.7); background: rgba(6,11,26,.92); box-shadow: 0 12px 28px rgba(0,0,0,.55); font-size: 11px; }
+    .runner-mission-card strong { color: #f8fafc; }
+    .runner-mission-track { margin-top: 5px; width: 120px; height: 7px; border-radius: 99px; overflow: hidden; background: #1e293b; }
+    #runner-mission-fill { width: 0%; height: 100%; background: linear-gradient(90deg,#22d3ee,#fde047); transition: width .25s ease; }
     .r-stat { display: flex; flex-direction: column; }
     .r-lbl { font-size: 10px; font-weight: 700; color: #94a3b8; }
     .r-val { font-size: 16px; font-weight: 900; color: #f8fafc; line-height: 1.1; font-variant-numeric: tabular-nums; }

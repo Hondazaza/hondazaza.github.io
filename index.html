@@ -113,13 +113,19 @@
           <div class="r-stat"><span class="r-lbl">โซน</span><span id="runner-zone-text" class="r-val" style="font-size:13px;color:#67e8f9;">สังเวียนศิลาแสงจันทร์</span></div>
           <span id="runner-fever-badge" class="hud-badge hud-badge-amber hidden">🔥 FEVER คลั่งแสงจันทร์!</span>
         </div>
-        <div style="text-align:right;">
-          <div class="r-lbl">คะแนนรวม</div>
-          <div id="runner-score-text" class="r-val" style="font-size:22px;color:#67e8f9;">0</div>
+        <div class="runner-score-board" style="text-align:right;">
+          <div class="r-lbl">คะแนนรวม • เหรียญ</div>
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;"><span id="runner-score-text" class="r-val" style="font-size:22px;color:#67e8f9;">0</span><span id="runner-coin-text" class="r-val" style="font-size:18px;color:#fde047;">🪙 0</span></div>
         </div>
       </div>
 
       <!-- Live Combo & Style Rank Tracker -->
+      <div id="runner-mission-card" class="runner-mission-card hidden">
+        <span id="runner-mission-icon">🎯</span>
+        <div><strong id="runner-mission-name">ภารกิจวิ่ง 500 ม.</strong><div class="runner-mission-track"><div id="runner-mission-fill"></div></div></div>
+        <b id="runner-mission-count">0 / 500</b>
+      </div>
+
       <div id="combo-box">
         <span id="style-rank-badge">D</span>
         <div>
