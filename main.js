@@ -1630,6 +1630,11 @@
       function openEndModal(p1Won, isNewBest) {
         window.GameState.active = false;
         const mode = window.GameState.mode, c = window.GameState.career, newly = [];
+        let expResult = null;
+        if (mode === 'runner') expResult = window.awardMatchExp({ won:p1Won, mode:'runner', score:Runner.score });
+        else if (mode === 'duel') expResult = window.awardMatchExp({ won:p1Won, mode:'duel', score:0 });
+        else if (mode === 'survival') expResult = window.awardMatchExp({ won:p1Won, mode:'survival', score:c.bestWave || 0 });
+        else if (mode === 'timeattack') expResult = window.awardMatchExp({ won:p1Won, mode:'timeattack', score:Match.kills || 0 });
         if (p1Won && (mode === 'duel' || mode === 'survival')) {
           c.wins = (c.wins || 0) + 1; window.saveCareer();
           window.unlockAchievement('first_win', newly);
@@ -1654,7 +1659,14 @@
         const rb = document.getElementById('end-record-badge'); if (rb) rb.classList.toggle('hidden', !isNewBest);
         const ae = document.getElementById('end-new-ach');
         if (ae) {
-          if (newly.length > 0) { ae.classList.remove('hidden'); ae.textContent = '🎉 ปลดล็อก: ' + newly.join(' • '); }
+          const resultMessages = [];
+          if (expResult) {
+            resultMessages.push(expResult.levelsGained > 0
+              ? '⬆️ Level Up! LV. ' + expResult.level + ' • ' + expResult.gained + ' EXP'
+              : '✨ ได้รับ ' + expResult.gained + ' EXP');
+          }
+          if (newly.length > 0) resultMessages.push('🎉 ปลดล็อก: ' + newly.join(' • '));
+          if (resultMessages.length > 0) { ae.classList.remove('hidden'); ae.textContent = resultMessages.join(' • '); }
           else ae.classList.add('hidden');
         }
         document.getElementById('end-modal').classList.remove('modal-hidden');

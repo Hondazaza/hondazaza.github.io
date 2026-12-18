@@ -27,6 +27,12 @@
       moon:       { id:'moon',       name:'ดาบจักรจันทร์', icon:'🌙', shape:'moonSword', damage:1.22, speed:0.88, range:1.25, color:'#e879f9', desc:'ไม้ตายหนักและตวัดกว้าง' }
     };
 
+    // Level ที่ต้องใช้เพื่อปลดล็อกอาวุธแต่ละชนิด
+    window.WEAPON_UNLOCK_LEVELS = {
+      katana:1, wakizashi:2, odachi:3, naginata:4, kusarigama:5,
+      kanabo:6, yari:7, tachi:8, raiden:10, moon:12
+    };
+
     window.ACHIEVEMENTS = [
       { id:'first_win',    title:'ชัยชนะครั้งแรก',       desc:'ชนะการประลองโหมดดวลเดี่ยว 1v1',       icon:'👑' },
       { id:'parry_master', title:'จ้าวแห่งการปัดดาบ',    desc:'ปัดดาบสมบูรณ์ครบ 5 ครั้ง',            icon:'🛡️' },
@@ -43,7 +49,12 @@
     function safeLoad(k, fb) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : fb; } catch (e) { return fb; } }
     function safeSave(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 
-    const defaultCareer = { wins:0, kos:0, parries:0, clashes:0, ults:0, bestWave:0, bestKills:0, bestRunnerScore:0, bestRunnerDist:0, armorsUsed:{ azure:true }, achievements:{} };
+    const defaultCareer = {
+      wins:0, kos:0, parries:0, clashes:0, ults:0,
+      bestWave:0, bestKills:0, bestRunnerScore:0, bestRunnerDist:0,
+      armorsUsed:{ azure:true }, achievements:{},
+      level:1, exp:0, totalExp:0
+    };
 
     window.GameState = {
       p1Color: 'azure',
@@ -64,6 +75,14 @@
       career: Object.assign({}, defaultCareer, safeLoad('nsf3d_gm_v1_career', {}))
     };
 
+    // ย้ายข้อมูลเซฟเก่าให้รองรับระบบ Level โดยไม่ลบสถิติเดิม
+    window.GameState.career = Object.assign({}, defaultCareer, window.GameState.career || {});
+    window.GameState.career.armorsUsed = Object.assign({ azure:true }, window.GameState.career.armorsUsed || {});
+    window.GameState.career.achievements = Object.assign({}, window.GameState.career.achievements || {});
+    window.GameState.career.level = Math.max(1, Math.floor(Number(window.GameState.career.level) || 1));
+    window.GameState.career.exp = Math.max(0, Number(window.GameState.career.exp) || 0);
+    window.GameState.career.totalExp = Math.max(0, Number(window.GameState.career.totalExp) || 0);
+
     window.showToast = function (msg) {
       const layer = document.getElementById('toast-layer'); if (!layer) return;
       const el = document.createElement('div');
@@ -74,6 +93,87 @@
     };
 
     window.saveCareer = function () { safeSave('nsf3d_gm_v1_career', window.GameState.career); };
+
+    window.getExpRequired = function (level) {
+      const lv = Math.max(1, Math.floor(Number(level) || 1));
+      return 100 + (lv - 1) * 50;
+    };
+
+    window.getPlayerRank = function (level) {
+      const lv = Math.max(1, Math.floor(Number(level) || 1));
+      if (lv >= 30) return { name:'ตำนานเงารัตติกาล', icon:'👑' };
+      if (lv >= 20) return { name:'จักรพรรดินักดาบ', icon:'🐉' };
+      if (lv >= 15) return { name:'แม่ทัพปีศาจ', icon:'🔥' };
+      if (lv >= 10) return { name:'ซามูไรชั้นสูง', icon:'⚔️' };
+      if (lv >= 5) return { name:'นักรบชำนาญการ', icon:'🛡️' };
+      return { name:'ผู้ฝึกหัด', icon:'🌱' };
+    };
+
+    window.refreshPlayerProgress = function () {
+      const c = window.GameState.career;
+      const required = window.getExpRequired(c.level);
+      const rank = window.getPlayerRank(c.level);
+      const percent = Math.max(0, Math.min(100, (c.exp / required) * 100));
+      const levelEl = document.getElementById('player-level');
+      const expTextEl = document.getElementById('player-exp-text');
+      const expFillEl = document.getElementById('player-exp-fill');
+      const rankEl = document.getElementById('player-rank');
+      if (levelEl) levelEl.textContent = String(c.level);
+      if (expTextEl) expTextEl.textContent = c.exp + ' / ' + required + ' EXP';
+      if (expFillEl) expFillEl.style.width = percent + '%';
+      if (rankEl) rankEl.textContent = rank.icon + ' ' + rank.name;
+      return { level:c.level, exp:c.exp, required:required, rank:rank, percent:percent };
+    };
+
+    window.addPlayerExp = function (amount) {
+      const gain = Number(amount);
+      if (!Number.isFinite(gain) || gain <= 0) return null;
+      const c = window.GameState.career;
+      c.level = Math.max(1, Math.floor(Number(c.level) || 1));
+      c.exp = Math.max(0, Number(c.exp) || 0);
+      c.totalExp = Math.max(0, Number(c.totalExp) || 0);
+      c.exp += Math.floor(gain);
+      c.totalExp += Math.floor(gain);
+      let levelsGained = 0;
+      while (c.exp >= window.getExpRequired(c.level)) {
+        c.exp -= window.getExpRequired(c.level);
+        c.level += 1;
+        levelsGained += 1;
+      }
+      window.saveCareer();
+      window.refreshPlayerProgress();
+      if (levelsGained > 0) {
+        const rank = window.getPlayerRank(c.level);
+        window.showToast('⬆️ LEVEL UP! ระดับ ' + c.level + ' • ' + rank.name);
+        const shop = document.getElementById('weapon-shop-modal');
+        if (shop && !shop.classList.contains('modal-hidden')) window.openWeaponShop();
+      } else {
+        window.showToast('✨ ได้รับ ' + Math.floor(gain) + ' EXP');
+      }
+      return {
+        gained:Math.floor(gain), level:c.level, exp:c.exp,
+        required:window.getExpRequired(c.level), levelsGained:levelsGained
+      };
+    };
+
+    // เรียกจากจุดจบการแข่งขัน: awardMatchExp({ won:true, mode:'duel', score:0 })
+    window.awardMatchExp = function (result) {
+      result = result || {};
+      const mode = result.mode || window.GameState.mode;
+      if (mode === 'training' || mode === 'versus2p') return null;
+      let reward = 50;
+      if (result.won === true) reward += 50;
+      const score = Number(result.score);
+      if (mode === 'runner' && Number.isFinite(score) && score > 0) {
+        reward += Math.floor(score / 100);
+      } else if (mode === 'survival' && Number.isFinite(score) && score > 0) {
+        reward += Math.min(100, score * 8);
+      } else if (mode === 'timeattack' && Number.isFinite(score) && score > 0) {
+        reward += Math.min(120, score * 6);
+      }
+      return window.addPlayerExp(reward);
+    };
+
     window.unlockAchievement = function (id, out) {
       if (!window.GameState.career.achievements) window.GameState.career.achievements = {};
       if (!window.GameState.career.achievements[id]) {
@@ -106,6 +206,7 @@
       if (bw) bw.textContent = 'เวฟ: ' + (c.bestWave || 0);
       if (bk) bk.textContent = 'สถิติ: ' + (c.bestKills || 0);
       if (br) br.textContent = 'สถิติ: ' + (c.bestRunnerScore || 0).toLocaleString();
+      window.refreshPlayerProgress();
     };
 
     window.selectArmor = function (side, key) {
@@ -181,11 +282,15 @@
       if (list) {
         list.innerHTML = Object.values(window.WEAPON_PRESETS).map(function (weapon) {
           const selected = window.GameState.p1Weapon === weapon.id;
-          return '<button type="button" class="weapon-card ' + (selected ? 'active' : '') + '" onclick="window.selectWeapon(\'' + weapon.id + '\')">' +
+          const requiredLevel = window.WEAPON_UNLOCK_LEVELS[weapon.id] || 1;
+          const unlocked = window.GameState.career.level >= requiredLevel;
+          const stateText = unlocked ? (selected ? '✓ ใช้แล้ว' : 'เลือก') : '🔒 Level ' + requiredLevel;
+          return '<button type="button" class="weapon-card ' + (selected ? 'active' : '') + (unlocked ? '' : ' locked') + '"' +
+            (unlocked ? ' onclick="window.selectWeapon(\'' + weapon.id + '\')"' : ' disabled aria-disabled="true"') + '>' +
             '<span class="weapon-icon">' + weapon.icon + '</span>' +
             '<span class="weapon-info"><strong>' + weapon.name + '</strong><small>' + weapon.desc + '</small>' +
             '<span class="weapon-stats"><b>พลัง ' + Math.round(weapon.damage * 100) + '%</b><b>เร็ว ' + Math.round(weapon.speed * 100) + '%</b><b>ระยะ ' + Math.round(weapon.range * 100) + '%</b></span></span>' +
-            '<span class="weapon-selected">' + (selected ? '✓ ใช้แล้ว' : 'เลือก') + '</span></button>';
+            '<span class="weapon-selected">' + stateText + '</span></button>';
         }).join('');
       }
       const modal = document.getElementById('weapon-shop-modal');
@@ -197,6 +302,11 @@
     };
     window.selectWeapon = function (weaponId) {
       if (!window.WEAPON_PRESETS[weaponId]) return;
+      const requiredLevel = window.WEAPON_UNLOCK_LEVELS[weaponId] || 1;
+      if (window.GameState.career.level < requiredLevel) {
+        window.showToast('🔒 ต้องมี Level ' + requiredLevel + ' เพื่อปลดล็อกอาวุธนี้');
+        return;
+      }
       window.GameState.p1Weapon = weaponId;
       safeSave('nsf3d_gm_v1_weapon', weaponId);
         if (window.GameEngine && window.GameEngine.updateColors) window.GameEngine.updateColors();
@@ -248,7 +358,12 @@
       const c = window.GameState.career;
       const g = document.getElementById('lifetime-stats-grid');
       if (g) {
+        const rank = window.getPlayerRank(c.level);
+        const expRequired = window.getExpRequired(c.level);
         g.innerHTML =
+          '<div><div style="font-size:11px;color:#94a3b8;">Level / Rank</div><div style="font-size:18px;font-weight:900;color:#fcd34d;">Lv. ' + c.level + ' • ' + rank.name + '</div></div>' +
+          '<div><div style="font-size:11px;color:#94a3b8;">EXP ปัจจุบัน</div><div style="font-size:18px;font-weight:900;color:#67e8f9;">' + c.exp + ' / ' + expRequired + '</div></div>' +
+          '<div><div style="font-size:11px;color:#94a3b8;">EXP สะสมทั้งหมด</div><div style="font-size:18px;font-weight:900;color:#c084fc;">' + c.totalExp.toLocaleString() + '</div></div>' +
           '<div><div style="font-size:11px;color:#94a3b8;">ชนะทั้งหมด</div><div style="font-size:18px;font-weight:900;color:#67e8f9;">' + (c.wins || 0) + '</div></div>' +
           '<div><div style="font-size:11px;color:#94a3b8;">น็อกเอาต์</div><div style="font-size:18px;font-weight:900;color:#fb7185;">' + (c.kos || 0) + '</div></div>' +
           '<div><div style="font-size:11px;color:#94a3b8;">ปัดดาบสมบูรณ์</div><div style="font-size:18px;font-weight:900;color:#fcd34d;">' + (c.parries || 0) + '</div></div>' +
@@ -280,3 +395,4 @@
     window.selectArena(window.GameState.arena);
     window.selectDifficulty(window.GameState.difficulty);
     window.refreshMenuRecords();
+    window.saveCareer();
