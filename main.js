@@ -735,19 +735,85 @@
         }
 
         const pre = window.ARMOR_PRESETS[window.GameState.p1Color] || window.ARMOR_PRESETS.azure;
+        const weapon = window.WEAPON_PRESETS ? window.WEAPON_PRESETS[window.GameState.p1Weapon] : null;
         const runPhase = performance.now() * 0.012;
-        const pPt = pTrack(Runner.x, Runner.y + Math.sin(runPhase) * (Runner.grounded ? 0.035 : 0.0), 0), hs = Runner.slideTimer > 0 ? 0.52 : 1.0;
+        const pPt = pTrack(Runner.x, Runner.y + Math.sin(runPhase) * (Runner.grounded ? 0.035 : 0.0), 0);
+        const hs = (Runner.slideTimer > 0 ? 1.18 : 2.05) * pPt.sc;
         ctx.save(); ctx.translate(pPt.sx, pPt.sy);
-        if (Runner.invuln > 0 && Math.floor(performance.now() * 0.016) % 2 === 0) ctx.globalAlpha = 0.45;
-        ctx.fillStyle = pre.armor;
-        ctx.strokeStyle = Runner.feverTimer > 0 ? '#fde047' : Runner.thunderTimer > 0 ? '#facc15' : pre.energy;
-        ctx.lineWidth = 3.5;
-        roundedRectPath(ctx, -24, -88 * hs, 48, 88 * hs, 12); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = pre.energy; ctx.fillRect(-10, -72 * hs, 20, 6);
-        if (Runner.slashTimer > 0) {
-          ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 7;
-          ctx.beginPath(); ctx.arc(0, -48 * hs, 56, -Math.PI * 0.9, -Math.PI * 0.1); ctx.stroke();
+        if (Runner.grounded) {
+          ctx.save(); ctx.globalAlpha = 0.28; ctx.strokeStyle = weapon ? weapon.color : pre.energy; ctx.lineWidth = Math.max(2, 3 * pPt.sc);
+          for (let streak = 0; streak < 4; streak++) {
+            const y = -46 * pPt.sc - streak * 18 * pPt.sc;
+            ctx.beginPath(); ctx.moveTo(-85 * pPt.sc - streak * 8, y); ctx.lineTo(-28 * pPt.sc, y - streak * 3); ctx.stroke();
+          }
+          ctx.restore();
         }
+        if (Runner.invuln > 0 && Math.floor(performance.now() * 0.016) % 2 === 0) ctx.globalAlpha = 0.45;
+
+        // Contact shadow keeps the runner visually grounded.
+        ctx.save(); ctx.scale(1, 0.32); ctx.fillStyle = 'rgba(1,8,24,0.78)'; ctx.beginPath(); ctx.ellipse(0, 6, 42 * hs / pPt.sc, 18 * hs / pPt.sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+
+        const stride = Runner.grounded && Runner.slideTimer <= 0 ? Math.sin(runPhase) : 0;
+        const bodyLean = Runner.slideTimer > 0 ? 0.28 : (Runner.y > 0 ? -0.12 : 0.12);
+        ctx.rotate(bodyLean);
+
+        // Flame/cape tail behind the runner.
+        ctx.save(); ctx.fillStyle = pre.cloth; ctx.globalAlpha = 0.92;
+        ctx.beginPath(); ctx.moveTo(-18 * hs, -78 * hs);
+        ctx.quadraticCurveTo(-58 * hs - stride * 10, -72 * hs, -82 * hs - stride * 14, -44 * hs);
+        ctx.quadraticCurveTo(-52 * hs, -52 * hs, -16 * hs, -52 * hs); ctx.closePath(); ctx.fill(); ctx.restore();
+
+        // Hair/crest and helmet silhouette.
+        ctx.fillStyle = pre.armor; ctx.strokeStyle = pre.trim; ctx.lineWidth = Math.max(1.5, 2.2 * hs);
+        ctx.beginPath(); ctx.arc(0, -112 * hs, 17 * hs, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pre.cloth; ctx.beginPath(); ctx.moveTo(-14 * hs, -112 * hs); ctx.lineTo(-28 * hs, -94 * hs); ctx.lineTo(-8 * hs, -104 * hs); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = pre.energy; ctx.shadowColor = pre.energy; ctx.shadowBlur = 7 * hs;
+        ctx.fillRect(-9 * hs, -115 * hs, 18 * hs, 3 * hs); ctx.shadowBlur = 0;
+        ctx.strokeStyle = pre.trim; ctx.beginPath(); ctx.moveTo(0, -128 * hs); ctx.lineTo(-11 * hs, -141 * hs); ctx.moveTo(0, -128 * hs); ctx.lineTo(11 * hs, -141 * hs); ctx.stroke();
+
+        // Armored torso, shoulder plates and waist.
+        ctx.fillStyle = pre.armor; ctx.strokeStyle = pre.trim; ctx.lineWidth = Math.max(1.5, 2.2 * hs);
+        ctx.beginPath(); ctx.moveTo(-22 * hs, -98 * hs); ctx.lineTo(22 * hs, -98 * hs); ctx.lineTo(18 * hs, -48 * hs); ctx.lineTo(-18 * hs, -48 * hs); ctx.closePath(); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = pre.cloth; roundedRectPath(ctx, -17 * hs, -52 * hs, 34 * hs, 24 * hs, 5 * hs); ctx.fill();
+        ctx.fillStyle = pre.trim; ctx.beginPath(); ctx.ellipse(-25 * hs, -94 * hs, 10 * hs, 7 * hs, -0.18, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(25 * hs, -94 * hs, 10 * hs, 7 * hs, 0.18, 0, Math.PI * 2); ctx.fill();
+
+        // Opposed arm swing: far arm first, visible hand/forearm second.
+        ctx.lineCap = 'round';
+        ctx.strokeStyle = pre.dark; ctx.lineWidth = 8 * hs;
+        ctx.beginPath(); ctx.moveTo(-19 * hs, -86 * hs); ctx.lineTo((-34 - stride * 17) * hs, -54 * hs); ctx.lineTo((-28 - stride * 24) * hs, -30 * hs); ctx.stroke();
+        ctx.strokeStyle = pre.armor; ctx.lineWidth = 9 * hs;
+        ctx.beginPath(); ctx.moveTo(19 * hs, -86 * hs); ctx.lineTo((34 + stride * 17) * hs, -52 * hs); ctx.lineTo((28 + stride * 24) * hs, -28 * hs); ctx.stroke();
+
+        // Legs use strong, separate thigh/shin/boot shapes instead of a box body.
+        if (Runner.slideTimer > 0) {
+          ctx.strokeStyle = pre.armor; ctx.lineWidth = 13 * hs;
+          ctx.beginPath(); ctx.moveTo(-10 * hs, -31 * hs); ctx.lineTo(-38 * hs, -14 * hs); ctx.lineTo(-62 * hs, 2 * hs); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(10 * hs, -31 * hs); ctx.lineTo(28 * hs, -18 * hs); ctx.lineTo(44 * hs, -2 * hs); ctx.stroke();
+          ctx.fillStyle = pre.trim; ctx.fillRect(-70 * hs, -3 * hs, 22 * hs, 8 * hs); ctx.fillRect(39 * hs, -7 * hs, 20 * hs, 8 * hs);
+        } else if (!Runner.grounded) {
+          ctx.strokeStyle = pre.armor; ctx.lineWidth = 13 * hs;
+          ctx.beginPath(); ctx.moveTo(-9 * hs, -28 * hs); ctx.lineTo(-30 * hs, -48 * hs); ctx.lineTo(-43 * hs, -38 * hs); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(9 * hs, -28 * hs); ctx.lineTo(31 * hs, -18 * hs); ctx.lineTo(46 * hs, 3 * hs); ctx.stroke();
+          ctx.fillStyle = pre.trim; ctx.beginPath(); ctx.ellipse(-46 * hs, -35 * hs, 12 * hs, 5 * hs, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(48 * hs, 4 * hs, 12 * hs, 5 * hs, 0.1, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.strokeStyle = pre.armor; ctx.lineWidth = 15 * hs;
+          ctx.beginPath(); ctx.moveTo(-9 * hs, -30 * hs); ctx.lineTo((-20 - stride * 24) * hs, -66 * hs); ctx.lineTo((-13 - stride * 34) * hs, -97 * hs); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(9 * hs, -30 * hs); ctx.lineTo((20 + stride * 24) * hs, -66 * hs); ctx.lineTo((13 + stride * 34) * hs, -97 * hs); ctx.stroke();
+          ctx.strokeStyle = pre.trim; ctx.lineWidth = 4 * hs;
+          ctx.beginPath(); ctx.moveTo((-13 - stride * 34) * hs, -97 * hs); ctx.lineTo((-23 - stride * 34) * hs, -103 * hs); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo((13 + stride * 34) * hs, -97 * hs); ctx.lineTo((23 + stride * 34) * hs, -103 * hs); ctx.stroke();
+        }
+
+        // Chest crest and weapon.
+        ctx.fillStyle = pre.energy; ctx.shadowColor = pre.energy; ctx.shadowBlur = 9 * hs;
+        ctx.beginPath(); ctx.moveTo(0, -86 * hs); ctx.lineTo(7 * hs, -74 * hs); ctx.lineTo(0, -64 * hs); ctx.lineTo(-7 * hs, -74 * hs); ctx.closePath(); ctx.fill(); ctx.shadowBlur = 0;
+
+        const weaponColor = weapon ? weapon.color : pre.energy;
+        ctx.strokeStyle = weaponColor; ctx.lineWidth = Math.max(3, 5 * hs); ctx.lineCap = 'round';
+        ctx.beginPath(); ctx.moveTo(24 * hs, -48 * hs);
+        ctx.lineTo(Runner.slashTimer > 0 ? 74 * hs : 48 * hs, Runner.slashTimer > 0 ? -122 * hs : -112 * hs); ctx.stroke();
+        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = Math.max(1, 1.5 * hs);
+        ctx.beginPath(); ctx.moveTo(24 * hs, -48 * hs); ctx.lineTo(Runner.slashTimer > 0 ? 74 * hs : 48 * hs, Runner.slashTimer > 0 ? -122 * hs : -112 * hs); ctx.stroke();
         ctx.restore();
       }
 
@@ -866,14 +932,23 @@
           const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16), aMat); head.position.y = 1.78; root.add(head);
 
           const limbMat = aMat;
-          const leftLegPivot = new THREE.Group(); leftLegPivot.position.set(-0.17, 0.92, 0); root.add(leftLegPivot);
-          const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.52, 5, 8), limbMat); leftLeg.position.y = -0.31; leftLegPivot.add(leftLeg);
-          const rightLegPivot = new THREE.Group(); rightLegPivot.position.set(0.17, 0.92, 0); root.add(rightLegPivot);
-          const rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.52, 5, 8), limbMat); rightLeg.position.y = -0.31; rightLegPivot.add(rightLeg);
+          const leftLegPivot = new THREE.Group(); leftLegPivot.position.set(-0.17, 0.86, 0); root.add(leftLegPivot);
+          const leftThigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.38, 6, 10), limbMat); leftThigh.position.y = -0.26; leftLegPivot.add(leftThigh);
+          const leftBoot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.34), tMat); leftBoot.position.set(0, -0.57, 0.08); leftLegPivot.add(leftBoot);
+          const rightLegPivot = new THREE.Group(); rightLegPivot.position.set(0.17, 0.86, 0); root.add(rightLegPivot);
+          const rightThigh = new THREE.Mesh(new THREE.CapsuleGeometry(0.11, 0.38, 6, 10), limbMat); rightThigh.position.y = -0.26; rightLegPivot.add(rightThigh);
+          const rightBoot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.12, 0.34), tMat); rightBoot.position.set(0, -0.57, 0.08); rightLegPivot.add(rightBoot);
+
           const leftArmPivot = new THREE.Group(); leftArmPivot.position.set(-0.36, 1.48, 0); root.add(leftArmPivot);
-          const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.42, 5, 8), limbMat); leftArm.position.y = -0.24; leftArmPivot.add(leftArm);
+          const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 6, 10), limbMat); leftArm.position.y = -0.22; leftArmPivot.add(leftArm);
+          const leftForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.30, 6, 10), tMat); leftForearm.position.set(0, -0.50, 0); leftArmPivot.add(leftForearm);
           const rightArmPivot = new THREE.Group(); rightArmPivot.position.set(0.36, 1.48, 0); root.add(rightArmPivot);
-          const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.42, 5, 8), limbMat); rightArm.position.y = -0.24; rightArmPivot.add(rightArm);
+          const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.075, 0.36, 6, 10), limbMat); rightArm.position.y = -0.22; rightArmPivot.add(rightArm);
+          const rightForearm = new THREE.Mesh(new THREE.CapsuleGeometry(0.06, 0.30, 6, 10), tMat); rightForearm.position.set(0, -0.50, 0); rightArmPivot.add(rightForearm);
+
+          const sashMat = new THREE.MeshStandardMaterial({ color:hexToInt(pre.cloth || pre.energy), roughness:0.38, metalness:0.18 });
+          const sash = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 1.18, 1, 5), sashMat); sash.position.set(-0.34, 1.05, -0.20); sash.rotation.z = -0.20; sash.rotation.y = 0.18; root.add(sash);
+          const sashTail = sash.clone(); sashTail.position.set(-0.62, 0.58, -0.18); sashTail.rotation.z = -0.58; sashTail.scale.set(0.7, 0.75, 1); root.add(sashTail);
 
           const katana = new THREE.Group(); katana.position.set(0.38, 1.25, 0.55); katana.rotation.x = Math.PI * 0.38; root.add(katana);
           const shield = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 1), new THREE.MeshBasicMaterial({ color: hexToInt(pre.energy), transparent: true, opacity: 0.28, wireframe: true }));
@@ -1094,6 +1169,7 @@
           const runPhase = nowSec * (8.8 + Runner.speed * 0.035);
           const runBob = Runner.grounded ? Math.abs(Math.sin(runPhase)) * 0.065 : 0;
           this.p1Rig.root.position.set(Runner.x, Runner.y + 0.12 + runBob, 3.2);
+          this.p1Rig.root.rotation.x = Runner.slideTimer > 0 ? -0.12 : (Runner.y > 0 ? -0.04 : 0);
           for (let i = 0; i < this.runnerScenery.length; i++) {
             const gate = this.runnerScenery[i];
             const lantern = gate.children.find(function (child) { return child.geometry && child.geometry.type === 'SphereGeometry'; });
@@ -1104,22 +1180,39 @@
           }
           this.p1Rig.root.rotation.y = 0;
           this.p1Rig.root.rotation.z = Runner.grounded ? Math.sin(runPhase) * 0.018 : 0;
-          if (Runner.grounded) {
-            const stride = Runner.slideTimer > 0 ? 0.12 : Math.sin(runPhase) * 0.68;
+          if (Runner.grounded && Runner.slideTimer <= 0) {
+            const stride = Math.sin(runPhase) * 0.48;
             this.p1Rig.leftLegPivot.rotation.x = stride;
             this.p1Rig.rightLegPivot.rotation.x = -stride;
-            this.p1Rig.leftArmPivot.rotation.x = -stride * 0.82;
-            this.p1Rig.rightArmPivot.rotation.x = stride * 0.82;
+            this.p1Rig.leftLegPivot.rotation.z = 0.02;
+            this.p1Rig.rightLegPivot.rotation.z = -0.02;
+            this.p1Rig.leftArmPivot.rotation.x = -stride * 0.58 - 0.10;
+            this.p1Rig.rightArmPivot.rotation.x = stride * 0.58 - 0.10;
+            this.p1Rig.leftArmPivot.rotation.z = 0.08;
+            this.p1Rig.rightArmPivot.rotation.z = -0.08;
+          } else if (Runner.slideTimer > 0) {
+            this.p1Rig.leftLegPivot.rotation.x = 0.92;
+            this.p1Rig.rightLegPivot.rotation.x = -0.38;
+            this.p1Rig.leftLegPivot.rotation.z = 0.18;
+            this.p1Rig.rightLegPivot.rotation.z = -0.10;
+            this.p1Rig.leftArmPivot.rotation.x = -0.75;
+            this.p1Rig.rightArmPivot.rotation.x = -0.75;
+            this.p1Rig.leftArmPivot.rotation.z = 0.08;
+            this.p1Rig.rightArmPivot.rotation.z = -0.08;
           } else {
             this.p1Rig.leftLegPivot.rotation.x = -0.72;
             this.p1Rig.rightLegPivot.rotation.x = 0.48;
-            this.p1Rig.leftArmPivot.rotation.x = 0.38;
-            this.p1Rig.rightArmPivot.rotation.x = -0.38;
+            this.p1Rig.leftLegPivot.rotation.z = -0.12;
+            this.p1Rig.rightLegPivot.rotation.z = 0.12;
+            this.p1Rig.leftArmPivot.rotation.x = -0.42;
+            this.p1Rig.rightArmPivot.rotation.x = -0.18;
+            this.p1Rig.leftArmPivot.rotation.z = -0.14;
+            this.p1Rig.rightArmPivot.rotation.z = 0.14;
           }
-          this.p1Rig.root.scale.setScalar(Runner.slideTimer > 0 ? 1.12 : 1.35);
+          this.p1Rig.root.scale.setScalar(Runner.slideTimer > 0 ? 1.28 : 1.35);
           this.p1Rig.katana.rotation.x = Runner.slashTimer > 0
-            ? -0.85 + Math.sin((0.25 - Runner.slashTimer) * 18) * 0.32
-            : 0.38 + Math.sin(runPhase) * 0.035;
+            ? -1.10 + Math.sin((0.25 - Runner.slashTimer) * 18) * 0.42
+            : 0.38;
           this.p1Rig.katana.rotation.z = Runner.slashTimer > 0 ? -0.16 : Math.sin(runPhase) * 0.025;
           for (const gate of this.runnerScenery) {
             const zoneColors = [0x00e5ff, 0x60a5fa, 0xff6b81, 0xd946ef];
@@ -1166,10 +1259,10 @@
           }
           this.runnerObjects = Array.from(live);
 
-          const cameraBob = Runner.grounded ? Math.sin(nowSec * 9) * 0.025 : 0;
+          const cameraBob = Runner.grounded ? Math.sin(nowSec * 9) * 0.018 : 0;
           const cameraZoom = Runner.speed > 30 ? 12.2 : 12.8;
-          this.camera.position.set(Runner.x * 0.12, 5.2 + cameraBob, cameraZoom);
-          this.camera.lookAt(Runner.x * 0.12, 1.45, -10);
+          this.camera.position.set(Runner.x * 0.12, Runner.slideTimer > 0 ? 4.75 + cameraBob : 5.15 + cameraBob, cameraZoom);
+          this.camera.lookAt(Runner.x * 0.12, 1.25, -10);
           this.renderer.render(this.scene, this.camera);
         },
         render(nowSec) {
