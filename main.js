@@ -664,13 +664,24 @@
         ctx.fillStyle = st.skyTop || '#06152d'; ctx.fillRect(0, 0, w, groundY);
         ctx.fillStyle = st.floor || '#1a5570'; ctx.fillRect(0, groundY, w, h - groundY);
 
-        const offset = Runner.trackOffset % 180;
+        const offset = Runner.trackOffset % 220;
         ctx.strokeStyle = 'rgba(125,211,252,0.35)'; ctx.lineWidth = 2;
-        for (let x = -180 + offset; x < w + 180; x += 180) {
+        for (let i = 0; i < 7; i++) {
+          const mx = ((i * 180 - Runner.trackOffset * 0.42) % (w + 180)) - 90;
+          ctx.save(); ctx.globalAlpha = 0.48; ctx.fillStyle = i % 2 ? '#334155' : '#172554';
+          ctx.beginPath(); ctx.moveTo(mx - 48, groundY); ctx.lineTo(mx - 32, skyTop + h * 0.22); ctx.lineTo(mx + 48, skyTop + h * 0.22); ctx.lineTo(mx + 64, groundY); ctx.closePath(); ctx.fill(); ctx.restore();
+        }
+        for (let x = -220 + offset; x < w + 220; x += 220) {
           ctx.beginPath(); ctx.moveTo(x, groundY); ctx.lineTo(x - 58, h); ctx.stroke();
         }
 
         const hy = h * 0.34, by = h * 0.96, topW = w * 0.12, botW = Math.min(w * 0.34, 300);
+        for (let i = 0; i < 5; i++) {
+          const bx = ((i * 260 - Runner.trackOffset * 0.22) % (w + 260));
+          ctx.save(); ctx.globalAlpha = 0.72; ctx.fillStyle = Runner.zoneIdx === 2 ? '#4c1d27' : '#0f172a';
+          ctx.fillRect(bx - 22, groundY - 110 - (i % 2) * 35, 44, 110 + (i % 2) * 35);
+          ctx.fillStyle = Runner.zoneIdx === 3 ? '#e879f9' : '#67e8f9'; ctx.fillRect(bx - 8, groundY - 78 - (i % 2) * 35, 16, 24); ctx.restore();
+        }
         ctx.fillStyle = st.floor;
         ctx.beginPath();
         ctx.moveTo(w*0.5-topW, hy); ctx.lineTo(w*0.5+topW, hy); ctx.lineTo(w*0.5+botW, by); ctx.lineTo(w*0.5-botW, by);
@@ -755,8 +766,7 @@
         const pre = window.ARMOR_PRESETS[window.GameState.p1Color] || window.ARMOR_PRESETS.azure;
         const weapon = window.WEAPON_PRESETS ? window.WEAPON_PRESETS[window.GameState.p1Weapon] : null;
         const runPhase = performance.now() * 0.012;
-        const laneSnapX = Runner.lane * LANE_WIDTH;
-        const pPt = pTrack(laneSnapX, Runner.grounded ? 0 : Runner.y, 0);
+        const pPt = { sx:Math.max(116, w * 0.17), sy:groundY - Runner.y * 42, sc:1 };
         const hs = (Runner.slideTimer > 0 ? 1.12 : 1.72) * pPt.sc;
         ctx.save(); ctx.translate(pPt.sx, pPt.sy);
         ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.ellipse(0, 12 * pPt.sc, 72 * pPt.sc, 18 * pPt.sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
@@ -1677,16 +1687,15 @@
         for (let i = Runner.entities.length - 1; i >= 0; i--) {
           const ent = Runner.entities[i]; if (!ent) continue;
           ent.z += stepZ + (ent.extraSpeed || 0) * dt;
-          // Fever magnet pulls Soul Orbs toward player lane
-          if (Runner.feverTimer > 0 && ent.type === 'ORB' && ent.z > -18 && ent.z < 2) {
-            ent.lane = damp(ent.lane, Runner.lane, 12, dt);
-          }
+          ent.lane = 0;
+          // Fever mode keeps orbs at the side-scroller hitline.
+          if (Runner.feverTimer > 0 && ent.type === 'ORB' && ent.z > -18 && ent.z < 2) ent.lane = 0;
           // Near-miss / Graze bonus
-          if (!ent.grazed && !ent.broken && ent.type !== 'ORB' && Math.abs(ent.z) < 0.7 && Math.abs(Runner.x - ent.lane * LANE_WIDTH) >= 0.85 && Math.abs(Runner.x - ent.lane * LANE_WIDTH) < 2.65) {
+          if (!ent.grazed && !ent.broken && ent.type !== 'ORB' && ent.z >= -2 && ent.z <= 2 && Math.abs(Runner.x) < 0.5) {
             ent.grazed = true; Runner.score += 80; SoundFX.graze();
             spawnDamageText(Runner.x * 0.4, 0, '⚡ เฉียดตาย +80', '#67e8f9');
           }
-          if (!ent.broken && Math.abs(ent.z) < 1.1 && Math.abs(Runner.x - ent.lane * LANE_WIDTH) < 0.85) {
+          if (!ent.broken && Math.abs(ent.z) < 1.1 && Math.abs(Runner.x) < 0.5) {
             if (ent.type === 'ORB') {
               ent.broken = true; Runner.orbStreak++;
               const prevM = Runner.mult;
