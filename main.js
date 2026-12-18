@@ -702,7 +702,7 @@
         for (let i = 0; i < sorted.length; i++) {
           const ent = sorted[i]; if (!ent || ent.broken) continue;
           const pt = pTrack(ent.lane * LANE_WIDTH, 0, ent.z);
-          const sc = ent.z > -10 ? pt.sc * 1.28 : pt.sc;
+          const sc = safeRad(Math.min(1.05, Math.max(0.88, pt.sc)));
           if (ent.type === 'ORB' || ent.type === 'SHIELD_ORB' || ent.type === 'THUNDER_ORB') {
             ctx.fillStyle = ent.type === 'SHIELD_ORB' ? '#00e676' : ent.type === 'THUNDER_ORB' ? '#fde047' : '#00e5ff';
             ctx.beginPath(); ctx.arc(pt.sx, pt.sy - 38 * sc, safeRad(14 * sc), 0, Math.PI * 2); ctx.fill();
@@ -1240,18 +1240,15 @@
             let group = ent._mesh;
             if (!group) group = this.createRunnerObject(ent);
             group.visible = ent.z > -58 && ent.z < 13;
+            const fixedVisualScale = ent.type === 'PILLAR' ? 1.08 : ent.type === 'HIGH' ? 1.12 : ent.type === 'LOW' ? 1.15 : ent.type === 'CRYSTAL' ? 1.05 : 1;
+            group.scale.setScalar(fixedVisualScale);
             group.position.set(ent.lane * LANE_WIDTH, 0, ent.z);
             if (ent.type === 'ORB' || ent.type === 'SHIELD_ORB' || ent.type === 'THUNDER_ORB') {
               group.rotation.y = nowSec * 2.2;
               group.position.y = Math.sin(nowSec * 5 + ent.lane) * 0.08;
             } else {
               group.rotation.y = 0;
-              if ((ent.type === 'LOW' || ent.type === 'HIGH') && ent.z < -18 && ent.z > -42) {
-                const pulse = 0.75 + (Math.sin(nowSec * 7) + 1) * 0.18;
-                group.scale.setScalar(pulse);
-              } else {
-                group.scale.setScalar(1);
-              }
+              group.scale.setScalar(1);
             }
           }
           for (const ent of Runner.entities) {
