@@ -737,8 +737,9 @@
         const pre = window.ARMOR_PRESETS[window.GameState.p1Color] || window.ARMOR_PRESETS.azure;
         const weapon = window.WEAPON_PRESETS ? window.WEAPON_PRESETS[window.GameState.p1Weapon] : null;
         const runPhase = performance.now() * 0.012;
-        const pPt = pTrack(Runner.x, Runner.y + Math.sin(runPhase) * (Runner.grounded ? 0.035 : 0.0), 0);
-        const hs = (Runner.slideTimer > 0 ? 1.18 : 2.05) * pPt.sc;
+        const laneSnapX = Runner.lane * LANE_WIDTH;
+        const pPt = pTrack(laneSnapX, Runner.grounded ? 0 : Runner.y, 0);
+        const hs = (Runner.slideTimer > 0 ? 1.18 : 1.82) * pPt.sc;
         ctx.save(); ctx.translate(pPt.sx, pPt.sy);
         if (Runner.grounded) {
           ctx.save(); ctx.globalAlpha = 0.28; ctx.strokeStyle = weapon ? weapon.color : pre.energy; ctx.lineWidth = Math.max(2, 3 * pPt.sc);
@@ -751,7 +752,7 @@
         if (Runner.invuln > 0 && Math.floor(performance.now() * 0.016) % 2 === 0) ctx.globalAlpha = 0.45;
 
         // Contact shadow keeps the runner visually grounded.
-        ctx.save(); ctx.scale(1, 0.32); ctx.fillStyle = 'rgba(1,8,24,0.78)'; ctx.beginPath(); ctx.ellipse(0, 6, 42 * hs / pPt.sc, 18 * hs / pPt.sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+        ctx.save(); ctx.scale(1, 0.32); ctx.fillStyle = 'rgba(1,8,24,0.78)'; ctx.beginPath(); ctx.ellipse(0, 8, 48 * hs / pPt.sc, 20 * hs / pPt.sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
 
         const stride = Runner.grounded && Runner.slideTimer <= 0 ? Math.sin(runPhase) : 0;
         const bodyLean = Runner.slideTimer > 0 ? 0.28 : (Runner.y > 0 ? -0.12 : 0.12);
@@ -796,12 +797,16 @@
           ctx.beginPath(); ctx.moveTo(9 * hs, -28 * hs); ctx.lineTo(31 * hs, -18 * hs); ctx.lineTo(46 * hs, 3 * hs); ctx.stroke();
           ctx.fillStyle = pre.trim; ctx.beginPath(); ctx.ellipse(-46 * hs, -35 * hs, 12 * hs, 5 * hs, -0.2, 0, Math.PI * 2); ctx.fill(); ctx.beginPath(); ctx.ellipse(48 * hs, 4 * hs, 12 * hs, 5 * hs, 0.1, 0, Math.PI * 2); ctx.fill();
         } else {
-          ctx.strokeStyle = pre.armor; ctx.lineWidth = 15 * hs;
-          ctx.beginPath(); ctx.moveTo(-9 * hs, -30 * hs); ctx.lineTo((-20 - stride * 24) * hs, -66 * hs); ctx.lineTo((-13 - stride * 34) * hs, -97 * hs); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo(9 * hs, -30 * hs); ctx.lineTo((20 + stride * 24) * hs, -66 * hs); ctx.lineTo((13 + stride * 34) * hs, -97 * hs); ctx.stroke();
-          ctx.strokeStyle = pre.trim; ctx.lineWidth = 4 * hs;
-          ctx.beginPath(); ctx.moveTo((-13 - stride * 34) * hs, -97 * hs); ctx.lineTo((-23 - stride * 34) * hs, -103 * hs); ctx.stroke();
-          ctx.beginPath(); ctx.moveTo((13 + stride * 34) * hs, -97 * hs); ctx.lineTo((23 + stride * 34) * hs, -103 * hs); ctx.stroke();
+          const leftKneeX = (-20 - stride * 10) * hs;
+          const rightKneeX = (20 + stride * 10) * hs;
+          const leftFootY = stride > 0 ? -6 * hs : -2 * hs;
+          const rightFootY = stride < 0 ? -6 * hs : -2 * hs;
+          ctx.strokeStyle = pre.armor; ctx.lineWidth = 14 * hs;
+          ctx.beginPath(); ctx.moveTo(-9 * hs, -30 * hs); ctx.lineTo(leftKneeX, -58 * hs); ctx.lineTo((-11 - stride * 11) * hs, leftFootY); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(9 * hs, -30 * hs); ctx.lineTo(rightKneeX, -58 * hs); ctx.lineTo((11 + stride * 11) * hs, rightFootY); ctx.stroke();
+          ctx.fillStyle = pre.trim;
+          ctx.beginPath(); ctx.ellipse((-18 - stride * 11) * hs, leftFootY + 2 * hs, 14 * hs, 5 * hs, 0.05, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse((18 + stride * 11) * hs, rightFootY + 2 * hs, 14 * hs, 5 * hs, -0.05, 0, Math.PI * 2); ctx.fill();
         }
 
         // Chest crest and weapon.
