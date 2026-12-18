@@ -210,7 +210,7 @@
           baseSpeed: 22.0, speed: 22.0, distance: 0, score: 0,
           orbStreak: 0, mult: 1, trackOffset: 0,
           spawnDistAccum: 0, nextWaveGap: 13.5, waveIndex: 0,
-          zoneIdx: 0, entities: [],
+          zoneIdx: 0, stageText:'ด่าน 1 • ป่าเงารัตติกาล', entities: [],
           reset() {
             this.lane = 0; this.x = 0; this.y = 0; this.vy = 0; this.grounded = true;
             this.slideTimer = 0; this.slashTimer = 0; this.slashCooldown = 0;
@@ -219,7 +219,7 @@
             this.baseSpeed = 22.0; this.speed = 22.0; this.distance = 0; this.score = 0;
             this.orbStreak = 0; this.mult = 1; this.trackOffset = 0;
             this.spawnDistAccum = 0; this.nextWaveGap = 13.5; this.waveIndex = 0;
-            this.zoneIdx = 0; this.entities = [];
+            this.zoneIdx = 0; this.stageText = 'ด่าน 1 • ป่าเงารัตติกาล'; this.entities = [];
           }
         }
       };
@@ -1027,6 +1027,7 @@
             const m = addMesh(new THREE.BoxGeometry(1.0, 1.75, 0.55), 0xf43f5e, 0xf43f5e, 0.55); m.position.y = 0.88;
           } else if (ent.type === 'FIRE') {
             const m = addMesh(new THREE.ConeGeometry(0.48, 2.0, 8), 0xf97316, 0xf97316, 1.4); m.position.y = 1.0;
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.035, 6, 18), new THREE.MeshBasicMaterial({ color:0xfde047, transparent:true, opacity:0.82 })); ring.rotation.x = Math.PI / 2; ring.position.y = 0.12; group.add(ring);
           }
           ent._mesh = group;
           this.scene.add(group);
@@ -1036,13 +1037,18 @@
           this.ensureRunnerScene();
           const THREE = window.THREE;
           const st = window.ARENA_PRESETS[window.GameState.arena] || window.ARENA_PRESETS.moonlit;
-          this.scene.background.setHex(0x4d75a1); this.scene.fog = null;
-          this.renderer.setClearColor(0x4d75a1, 1);
+          const runnerStageColors = [0x4d75a1, 0x355fa7, 0x7b2f45, 0x3d2d68];
+          const runnerStageFogs = [0x4d75a1, 0x1d5a88, 0x8f3a45, 0x5a3d82];
+          const zoneColor = runnerStageColors[Runner.zoneIdx % runnerStageColors.length];
+          const zoneFog = runnerStageFogs[Runner.zoneIdx % runnerStageFogs.length];
+          this.scene.background.setHex(zoneColor); this.scene.fog = new THREE.FogExp2(zoneFog, 0.011 + Runner.zoneIdx * 0.002);
+          this.renderer.setClearColor(zoneColor, 1);
           this.renderer.toneMappingExposure = 1.8;
           this.floorMesh.visible = false;
           this.outerRing.visible = false;
           this.runnerRoad.visible = true;
-          this.runnerRoad.material = new THREE.MeshBasicMaterial({ color: 0x1a5570 });
+          const roadColors = [0x1a5570, 0x31548a, 0x6a3845, 0x4e3b72];
+          this.runnerRoad.material = new THREE.MeshStandardMaterial({ color:roadColors[Runner.zoneIdx % roadColors.length], roughness:0.38, metalness:0.22 });
           this.runnerLaneLines.forEach(line => { line.visible = true; line.material.color.setHex(0x87dfff); });
           this.p2Rig.root.visible = false;
 
@@ -1050,7 +1056,10 @@
           const runPhase = nowSec * (8.8 + Runner.speed * 0.035);
           const runBob = Runner.grounded ? Math.abs(Math.sin(runPhase)) * 0.065 : 0;
           this.p1Rig.root.position.set(Runner.x, Runner.y + 0.12 + runBob, 3.2);
-          for (const gate of this.runnerScenery) {
+          for (let i = 0; i < this.runnerScenery.length; i++) {
+            const gate = this.runnerScenery[i];
+            const lantern = gate.children.find(function (child) { return child.geometry && child.geometry.type === 'SphereGeometry'; });
+            if (lantern) lantern.scale.setScalar(0.88 + (Math.sin(nowSec * 4 + i * 0.6) + 1) * 0.12);
             gate.position.z = gate.userData.baseZ + ((Runner.trackOffset + 4) % 90);
             if (gate.position.z > 18) gate.position.z -= 90;
             gate.rotation.y = Math.sin(nowSec * 0.55 + gate.userData.phase) * 0.018;
@@ -1062,6 +1071,12 @@
             ? -0.85 + Math.sin((0.25 - Runner.slashTimer) * 18) * 0.32
             : 0.38 + Math.sin(runPhase) * 0.035;
           this.p1Rig.katana.rotation.z = Runner.slashTimer > 0 ? -0.16 : Math.sin(runPhase) * 0.025;
+          for (const gate of this.runnerScenery) {
+            const zoneColors = [0x00e5ff, 0x60a5fa, 0xff6b81, 0xd946ef];
+            gate.traverse(function (child) {
+              if (child.material && child.material.isMeshBasicMaterial) child.material.color.setHex(zoneColors[Runner.zoneIdx % zoneColors.length]);
+            });
+          }
           this.p1Rig.auraMat.opacity = Runner.feverTimer > 0 ? 0.9 : 0.48;
 
           const live = new Set();
@@ -1101,7 +1116,9 @@
           }
           this.runnerObjects = Array.from(live);
 
-          this.camera.position.set(Runner.x * 0.12, 5.2, 12.8);
+          const cameraBob = Runner.grounded ? Math.sin(nowSec * 9) * 0.025 : 0;
+          const cameraZoom = Runner.speed > 30 ? 12.2 : 12.8;
+          this.camera.position.set(Runner.x * 0.12, 5.2 + cameraBob, cameraZoom);
           this.camera.lookAt(Runner.x * 0.12, 1.45, -10);
           this.renderer.render(this.scene, this.camera);
         },
@@ -1442,6 +1459,16 @@
             else Runner.entities.push({ type: 'LOW', lane: ln, z: -54, broken: false });
           }
         }
+
+        if (Runner.distance >= 240 && wi % 3 === 0) {
+          Runner.entities.push({ type:'THUNDER_ORB', lane:lanes[(wi + 1) % 3], z:-68, broken:false });
+        }
+        if (Runner.distance >= 420 && wi % 4 === 0) {
+          const orbLane = lanes[(wi + 2) % 3];
+          Runner.entities.push({ type:'ORB', lane:orbLane, z:-74, broken:false });
+          Runner.entities.push({ type:'ORB', lane:orbLane, z:-81, broken:false });
+          Runner.entities.push({ type:'ORB', lane:orbLane, z:-88, broken:false });
+        }
       }
 
       function updateRunner(dt) {
@@ -1451,7 +1478,18 @@
         const stepZ = Runner.speed * dt;
         Runner.distance += stepZ * 0.55;
         Runner.score += stepZ * 2.2 * Runner.mult * (Runner.feverTimer > 0 ? 1.5 : 1);
-        Runner.trackOffset += stepZ; Runner.zoneIdx = Math.floor(Runner.distance / 800) % 4;
+        Runner.trackOffset += stepZ;
+        const nextZone = Math.floor(Runner.distance / 600) % 4;
+        if (nextZone !== Runner.zoneIdx) {
+          Runner.zoneIdx = nextZone;
+          showBanner(['ด่าน 1 • ป่าเงารัตติกาล','ด่าน 2 • สะพานจันทรา','ด่าน 3 • ปราสาทศิลาแดง','ด่าน 4 • วังอสุรกาย'][nextZone]);
+        }
+        Runner.stageText = [
+          'ด่าน 1 • ป่าเงารัตติกาล',
+          'ด่าน 2 • สะพานจันทรา',
+          'ด่าน 3 • ปราสาทศิลาแดง',
+          'ด่าน 4 • วังอสุรกาย'
+        ][Runner.zoneIdx];
         if (Runner.invuln > 0) Runner.invuln -= dt; if (Runner.thunderTimer > 0) Runner.thunderTimer -= dt;
         if (Runner.feverTimer > 0) Runner.feverTimer -= dt;
         if (Runner.slideTimer > 0) Runner.slideTimer -= dt; if (Runner.slashTimer > 0) Runner.slashTimer -= dt;
@@ -1532,7 +1570,7 @@
         setT('runner-speed-text', (Runner.speed / Runner.baseSpeed).toFixed(1) + 'x');
         setT('runner-zone-text', Runner.graceTimer > 0
           ? ('เริ่มช้าลง • ฝึก ' + Math.ceil(Runner.graceTimer) + ' วิ')
-          : (window.ARENA_PRESETS[ARENA_CYCLE[Runner.zoneIdx % 4]] || window.ARENA_PRESETS.moonlit).name);
+          : Runner.stageText);
         const sh = document.getElementById('runner-shields');
         if (sh) { let s = ''; for (let k = 0; k < 3; k++) s += k < Runner.shields ? '<span style="color:#22d3ee;">♦ </span>' : '<span style="color:#334155;">♦ </span>'; sh.innerHTML = s; }
       }
