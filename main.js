@@ -748,9 +748,9 @@
             ctx.beginPath(); ctx.arc(0, 0, safeRad(15*sc), 0, Math.PI*2); ctx.fill(); ctx.stroke();
             ctx.fillStyle = '#a16207'; ctx.font = '900 ' + Math.round(16*sc) + 'px Kanit, sans-serif'; ctx.textAlign='center'; ctx.textBaseline='middle'; ctx.fillText(ent.type === 'ORB' ? '★' : '◆', 0, 1); ctx.restore();
           } else if (ent.type === 'LOW') {
-            ctx.save(); ctx.strokeStyle = ent.z < -18 ? '#facc15' : '#fb7185'; ctx.lineWidth = ent.z < -18 ? 3 : 7;
+            ctx.save(); ctx.strokeStyle = ent.z < -18 ? '#facc15' : '#450a0a'; ctx.lineWidth = ent.z < -18 ? 3 : 7;
             ctx.setLineDash(ent.z < -18 ? [8, 8] : []); ctx.strokeRect(pt.sx - 54*sc, pt.sy - 48*sc, 108*sc, 48*sc); ctx.setLineDash([]); ctx.restore();
-            ctx.fillStyle = '#e11d48'; ctx.fillRect(pt.sx - 44*sc, pt.sy - 36*sc, 88*sc, 36*sc);
+            ctx.fillStyle = '#7f1d1d'; ctx.fillRect(pt.sx - 44*sc, pt.sy - 36*sc, 88*sc, 36*sc);
             ctx.fillStyle = '#facc15'; ctx.fillRect(pt.sx - 40*sc, pt.sy - 46*sc, 80*sc, 10*sc);
             ctx.fillStyle = '#fff7c2'; ctx.font = '800 ' + Math.max(9, 16*sc) + 'px Kanit, sans-serif';
             ctx.textAlign = 'center'; ctx.fillText('กระโดด', pt.sx, pt.sy - 54*sc);
@@ -762,14 +762,14 @@
             ctx.fillStyle = '#dbeafe'; ctx.font = '800 ' + Math.max(9, 16*sc) + 'px Kanit, sans-serif';
             ctx.textAlign = 'center'; ctx.fillText('สไลด์', pt.sx, pt.sy - 82*sc);
           } else if (ent.type === 'PILLAR') {
-            const trainColors=['#ef4444','#22d3ee','#facc15'];
+            const trainColors=['#7f1d1d','#991b1b','#450a0a'];
             ctx.save(); ctx.translate(pt.sx, pt.sy);
             ctx.fillStyle=trainColors[Math.floor(Math.abs(ent.z))%trainColors.length]; roundedRectPath(ctx,-42*sc,-106*sc,84*sc,106*sc,10*sc); ctx.fill();
             ctx.fillStyle='#dbeafe'; roundedRectPath(ctx,-32*sc,-94*sc,64*sc,34*sc,7*sc); ctx.fill();
             ctx.fillStyle='#0f172a'; ctx.fillRect(-26*sc,-88*sc,52*sc,12*sc);
             ctx.fillStyle='#ffffff'; ctx.beginPath(); ctx.arc(-24*sc,-36*sc,8*sc,0,Math.PI*2); ctx.fill(); ctx.beginPath(); ctx.arc(24*sc,-36*sc,8*sc,0,Math.PI*2); ctx.fill();
             ctx.restore();
-            ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(pt.sx - 34*sc, pt.sy - 118*sc, 16*sc, 118*sc);
+            ctx.fillStyle = '#991b1b'; ctx.fillRect(pt.sx - 34*sc, pt.sy - 118*sc, 16*sc, 118*sc);
           } else if (ent.type === 'CRYSTAL') {
             ctx.fillStyle = '#d946ef';
             ctx.beginPath(); ctx.moveTo(pt.sx, pt.sy - 96*sc); ctx.lineTo(pt.sx + 28*sc, pt.sy - 44*sc);
@@ -986,7 +986,7 @@
         if(ent.z<RUNNER_CFG.Z_FAR||ent.z>8)return;
         const half=spec.w*.5,baseLeft=project(ent.lane-half,0,ent.z),baseRight=project(ent.lane+half,0,ent.z),topLeft=project(ent.lane-half,spec.h,ent.z),width=baseRight.x-baseLeft.x,height=baseLeft.y-topLeft.y;
         if(ent.type==='LOW'||ent.type==='AXE'||ent.type==='RIFT'){
-          ctx.fillStyle=ent.type==='RIFT'?'#312e81':'#ef4444';ctx.fillRect(baseLeft.x,baseLeft.y-height*.62,width,height*.62);ctx.fillStyle='#facc15';ctx.fillRect(baseLeft.x,baseLeft.y-height*.62,width,height*.14);
+          ctx.fillStyle=ent.type==='RIFT'?'#312e81':ent.type==='LOW'?'#7f1d1d':'#ef4444';ctx.fillRect(baseLeft.x,baseLeft.y-height*.62,width,height*.62);if(ent.type==='LOW'){ctx.strokeStyle='#450a0a';ctx.lineWidth=Math.max(1,2*baseLeft.p);ctx.strokeRect(baseLeft.x,baseLeft.y-height*.62,width,height*.62);}ctx.fillStyle='#facc15';ctx.fillRect(baseLeft.x,baseLeft.y-height*.62,width,height*.14);
           if(width>38){ctx.fillStyle='#fff';ctx.font='900 '+Math.max(10,Math.round(width*.18))+'px Kanit,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText('▲ กระโดด',baseLeft.x+width*.5,topLeft.y-3);}return;
         }
         if(ent.type==='HIGH'){
@@ -1321,8 +1321,11 @@
           } else if (ent.type === 'THUNDER_ORB') {
             const m = addMesh(new THREE.SphereGeometry(0.38, 18, 18), 0xfacc15, 0xfacc15, 2.4); m.position.y = 0.72;
           } else if (ent.type === 'LOW' || ent.type === 'AXE' || ent.type === 'RIFT') {
-            const color = ent.type === 'LOW' ? 0xe11d48 : ent.type === 'AXE' ? 0x94a3b8 : 0x312e81;
-            const m = addMesh(new THREE.BoxGeometry(1.55, ent.type === 'RIFT' ? 0.14 : 0.48, 0.42), color, color, 0.8); m.position.y = ent.type === 'RIFT' ? 0.12 : 0.24;
+            const isLow = ent.type === 'LOW';
+            const color = isLow ? 0x7f1d1d : ent.type === 'AXE' ? 0x94a3b8 : 0x312e81;
+            const height = ent.type === 'RIFT' ? 0.14 : isLow ? RUNNER_CFG.OBS.LOW.h * 0.62 : 0.48;
+            const m = addMesh(new THREE.BoxGeometry(1.55, height, 0.42), color, isLow ? 0x000000 : color, isLow ? 0 : 0.8); m.position.y = ent.type === 'RIFT' ? 0.12 : height * 0.5;
+            if (isLow) { material.transparent = false; material.opacity = 1; material.roughness = 0.82; material.metalness = 0.08; }
             if (ent.type === 'LOW') {
               const label = this.makeTextSprite('กระโดด', '#facc15'); label.position.set(0, 1.05, 0); group.add(label);
               const warning = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color:0xfacc15, transparent:true, opacity:0.72 }));
@@ -1337,7 +1340,8 @@
             const warning = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.025, 6, 24), new THREE.MeshBasicMaterial({ color:0x67e8f9, transparent:true, opacity:0.72 }));
             warning.rotation.x = Math.PI / 2; warning.position.y = 0.04; warning.name = 'warning-ring'; group.add(warning);
           } else if (ent.type === 'PILLAR') {
-            const m = addMesh(new THREE.BoxGeometry(1.35, 2.8, 1.35), 0x334155, 0x334155, 0.12); m.position.y = 1.4;
+            const m = addMesh(new THREE.BoxGeometry(1.35, 2.8, 1.35), 0x7f1d1d, 0x1f0a0a, 0.08); m.position.y = 1.4;
+            material.transparent = false; material.opacity = 1; material.roughness = 0.72; material.metalness = 0.12;
           } else if (ent.type === 'CRYSTAL') {
             const m = addMesh(new THREE.OctahedronGeometry(0.58, 0), 0xd946ef, 0xd946ef, 1.8); m.position.y = 0.75;
           } else if (ent.type === 'KNIGHT') {
@@ -1780,10 +1784,10 @@
           {name:'ด่าน 4 • เมืองชายทะเล',skyTop:'#06b6d4',skyMid:'#a5f3fc',skyBot:'#fffbeb',city:'#475569',cityFar:'#67e8f9',grass:'#10b981',grassEdge:'#059669',bed:'#e5e7eb',bedEdge:'#fef9c3',sleeper:'#64748b'}
         ],
         TRAIN_COLORS:[
-          {body:'#ef4444',side:'#b91c1c',roof:'#fca5a5',stripe:'#fef08a'},
-          {body:'#0284c7',side:'#0369a1',roof:'#7dd3fc',stripe:'#fde047'},
-          {body:'#10b981',side:'#047857',roof:'#6ee7b7',stripe:'#f8fafc'},
-          {body:'#f59e0b',side:'#b45309',roof:'#fde68a',stripe:'#1e293b'}
+          {body:'#7f1d1d',side:'#450a0a',roof:'#991b1b',stripe:'#fef08a'},
+          {body:'#991b1b',side:'#450a0a',roof:'#7f1d1d',stripe:'#fde047'},
+          {body:'#6b1111',side:'#450a0a',roof:'#7f1d1d',stripe:'#f8fafc'},
+          {body:'#7f1d1d',side:'#450a0a',roof:'#991b1b',stripe:'#fde047'}
         ]
       };
 
