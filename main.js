@@ -659,20 +659,20 @@
       }
 
       function drawRunnerScene2D(ctx, w, h, st) {
-        const hy = h * 0.38, by = h * 0.96, topW = w * 0.08, botW = Math.min(w * 0.44, 360);
+        const hy = h * 0.34, by = h * 0.96, topW = w * 0.12, botW = Math.min(w * 0.34, 300);
         ctx.fillStyle = st.floor;
         ctx.beginPath();
         ctx.moveTo(w*0.5-topW, hy); ctx.lineTo(w*0.5+topW, hy); ctx.lineTo(w*0.5+botW, by); ctx.lineTo(w*0.5-botW, by);
         ctx.closePath(); ctx.fill();
 
         const pTrack = (wx, wy, wz) => {
-          const t = Math.max(0.05, Math.min(1.2, 1 + wz / 54)), p = Math.pow(t, 1.55);
+          const t = Math.max(0.05, Math.min(1.2, 1 + wz / 54)), p = Math.pow(t, 1.28);
           const hw = topW + (botW - topW) * p;
           return { sx: w * 0.5 + (wx / (LANE_WIDTH * 1.5)) * hw, sy: hy + (by - hy) * p - wy * (62 * p), sc: p };
         };
 
         // Lane dividers + color-coded oncoming floor hazard warning stripes
-        ctx.strokeStyle = Runner.feverTimer > 0 ? '#fbbf24' : st.rune; ctx.lineWidth = 2.5;
+        ctx.strokeStyle = Runner.feverTimer > 0 ? '#fbbf24' : st.rune; ctx.lineWidth = 4.5;
         [-1/3, 1/3].forEach(f => { ctx.beginPath(); ctx.moveTo(w*0.5+topW*f, hy); ctx.lineTo(w*0.5+botW*f, by); ctx.stroke(); });
 
         ctx.globalAlpha = 0.24;
@@ -701,22 +701,27 @@
         const sorted = Runner.entities.slice().sort((a, b) => a.z - b.z);
         for (let i = 0; i < sorted.length; i++) {
           const ent = sorted[i]; if (!ent || ent.broken) continue;
-          const pt = pTrack(ent.lane * LANE_WIDTH, 0, ent.z), sc = pt.sc;
+          const pt = pTrack(ent.lane * LANE_WIDTH, 0, ent.z);
+          const sc = ent.z > -10 ? pt.sc * 1.28 : pt.sc;
           if (ent.type === 'ORB' || ent.type === 'SHIELD_ORB' || ent.type === 'THUNDER_ORB') {
             ctx.fillStyle = ent.type === 'SHIELD_ORB' ? '#00e676' : ent.type === 'THUNDER_ORB' ? '#fde047' : '#00e5ff';
             ctx.beginPath(); ctx.arc(pt.sx, pt.sy - 38 * sc, safeRad(14 * sc), 0, Math.PI * 2); ctx.fill();
           } else if (ent.type === 'LOW') {
+            ctx.save(); ctx.strokeStyle = ent.z < -18 ? '#facc15' : '#fb7185'; ctx.lineWidth = ent.z < -18 ? 3 : 7;
+            ctx.setLineDash(ent.z < -18 ? [8, 8] : []); ctx.strokeRect(pt.sx - 54*sc, pt.sy - 48*sc, 108*sc, 48*sc); ctx.setLineDash([]); ctx.restore();
             ctx.fillStyle = '#e11d48'; ctx.fillRect(pt.sx - 44*sc, pt.sy - 36*sc, 88*sc, 36*sc);
             ctx.fillStyle = '#facc15'; ctx.fillRect(pt.sx - 40*sc, pt.sy - 46*sc, 80*sc, 10*sc);
             ctx.fillStyle = '#fff7c2'; ctx.font = '800 ' + Math.max(9, 16*sc) + 'px Kanit, sans-serif';
             ctx.textAlign = 'center'; ctx.fillText('กระโดด', pt.sx, pt.sy - 54*sc);
           } else if (ent.type === 'HIGH') {
-            // Clean waist-high beam (never overhead arches!)
+            ctx.save(); ctx.strokeStyle = ent.z < -18 ? '#67e8f9' : '#fde047'; ctx.lineWidth = ent.z < -18 ? 3 : 7;
+            ctx.setLineDash(ent.z < -18 ? [8, 8] : []); ctx.strokeRect(pt.sx - 58*sc, pt.sy - 92*sc, 116*sc, 92*sc); ctx.setLineDash([]); ctx.restore();
             ctx.fillStyle = '#0284c7'; ctx.fillRect(pt.sx - 46*sc, pt.sy - 72*sc, 92*sc, 18*sc);
             ctx.fillStyle = '#1e293b'; ctx.fillRect(pt.sx - 44*sc, pt.sy - 72*sc, 7*sc, 72*sc); ctx.fillRect(pt.sx + 37*sc, pt.sy - 72*sc, 7*sc, 72*sc);
             ctx.fillStyle = '#dbeafe'; ctx.font = '800 ' + Math.max(9, 16*sc) + 'px Kanit, sans-serif';
             ctx.textAlign = 'center'; ctx.fillText('สไลด์', pt.sx, pt.sy - 82*sc);
           } else if (ent.type === 'PILLAR') {
+            ctx.save(); ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = ent.z > -20 ? 6 : 3; ctx.strokeRect(pt.sx - 44*sc, pt.sy - 128*sc, 88*sc, 128*sc); ctx.restore();
             ctx.fillStyle = '#334155'; ctx.fillRect(pt.sx - 34*sc, pt.sy - 118*sc, 68*sc, 118*sc);
             ctx.fillStyle = 'rgba(255,255,255,0.12)'; ctx.fillRect(pt.sx - 34*sc, pt.sy - 118*sc, 16*sc, 118*sc);
           } else if (ent.type === 'CRYSTAL') {
@@ -739,8 +744,9 @@
         const runPhase = performance.now() * 0.012;
         const laneSnapX = Runner.lane * LANE_WIDTH;
         const pPt = pTrack(laneSnapX, Runner.grounded ? 0 : Runner.y, 0);
-        const hs = (Runner.slideTimer > 0 ? 1.18 : 1.82) * pPt.sc;
+        const hs = (Runner.slideTimer > 0 ? 1.12 : 1.72) * pPt.sc;
         ctx.save(); ctx.translate(pPt.sx, pPt.sy);
+        ctx.save(); ctx.globalAlpha = 0.16; ctx.fillStyle = '#020617'; ctx.beginPath(); ctx.ellipse(0, 12 * pPt.sc, 72 * pPt.sc, 18 * pPt.sc, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
         if (Runner.grounded) {
           ctx.save(); ctx.globalAlpha = 0.28; ctx.strokeStyle = weapon ? weapon.color : pre.energy; ctx.lineWidth = Math.max(2, 3 * pPt.sc);
           for (let streak = 0; streak < 4; streak++) {
