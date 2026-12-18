@@ -1767,7 +1767,7 @@
         GRAVITY:46, JUMP_VY:15.5, FAST_FALL_VY:-32, SLIDE_DUR:0.54, LANE_SWITCH_SPEED:16,
         PLAYER_STAND_H:1.45, PLAYER_SLIDE_H:0.62,
         OBS:{
-          TRAIN:{w:0.82,h:1.95,len:16.0,hitZ:0.58}, LOW:{w:0.84,h:0.82,len:1.1,hitZ:0.95,clearY:0.72},
+          TRAIN:{w:0.82,h:1.95,len:16.0,hitZ:0.58}, LOW:{w:0.84,h:1.15,len:1.1,hitZ:0.95,clearY:0.9},
           HIGH:{w:0.88,h:1.05,bottomY:0.90,len:1.0,hitZ:0.95}, AXE:{w:0.82,h:0.74,len:0.9,hitZ:0.95,clearY:0.66},
           RIFT:{w:0.86,h:0.16,len:2.2,hitZ:1.15,clearY:0.35}, FIRE:{w:0.66,h:1.55,len:1.1,hitZ:0.95},
           CRYSTAL:{w:0.64,h:1.38,len:1.2,hitZ:1.05}, KNIGHT:{w:0.66,h:1.55,len:1.4,hitZ:1.05},
