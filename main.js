@@ -806,7 +806,7 @@
       const Engine3D = {
         ready: false, scene: null, camera: null, renderer: null,
         floorMesh: null, outerRing: null, moonMesh: null, p1Rig: null, p2Rig: null,
-        runnerRoad: null, runnerLaneLines: [], runnerObjects: [], runnerScenery: [],
+        runnerRoad: null, runnerLaneLines: [], runnerObjects: [], runnerScenery: [], runnerEffects: [], runnerTrail: null,
         init() {
           if (this.ready || typeof window.THREE === 'undefined' || !glCanvas) return false;
           try {
@@ -864,10 +864,21 @@
           const aura = new THREE.Mesh(new THREE.RingGeometry(0.54, 0.66, 32), auraMat); aura.rotation.x = -Math.PI / 2; aura.position.y = 0.025; root.add(aura);
           const body = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.64, 0.34), aMat); body.position.y = 1.25; root.add(body);
           const head = new THREE.Mesh(new THREE.SphereGeometry(0.19, 16, 16), aMat); head.position.y = 1.78; root.add(head);
+
+          const limbMat = aMat;
+          const leftLegPivot = new THREE.Group(); leftLegPivot.position.set(-0.17, 0.92, 0); root.add(leftLegPivot);
+          const leftLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.52, 5, 8), limbMat); leftLeg.position.y = -0.31; leftLegPivot.add(leftLeg);
+          const rightLegPivot = new THREE.Group(); rightLegPivot.position.set(0.17, 0.92, 0); root.add(rightLegPivot);
+          const rightLeg = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.52, 5, 8), limbMat); rightLeg.position.y = -0.31; rightLegPivot.add(rightLeg);
+          const leftArmPivot = new THREE.Group(); leftArmPivot.position.set(-0.36, 1.48, 0); root.add(leftArmPivot);
+          const leftArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.42, 5, 8), limbMat); leftArm.position.y = -0.24; leftArmPivot.add(leftArm);
+          const rightArmPivot = new THREE.Group(); rightArmPivot.position.set(0.36, 1.48, 0); root.add(rightArmPivot);
+          const rightArm = new THREE.Mesh(new THREE.CapsuleGeometry(0.07, 0.42, 5, 8), limbMat); rightArm.position.y = -0.24; rightArmPivot.add(rightArm);
+
           const katana = new THREE.Group(); katana.position.set(0.38, 1.25, 0.55); katana.rotation.x = Math.PI * 0.38; root.add(katana);
           const shield = new THREE.Mesh(new THREE.IcosahedronGeometry(0.85, 1), new THREE.MeshBasicMaterial({ color: hexToInt(pre.energy), transparent: true, opacity: 0.28, wireframe: true }));
           shield.position.set(0, 1.2, 0.45); shield.visible = false; root.add(shield);
-          return { root, aMat, tMat, gMat, light, auraMat, katana, shield };
+          return { root, aMat, tMat, gMat, light, auraMat, katana, shield, leftLegPivot, rightLegPivot, leftArmPivot, rightArmPivot };
         },
         applyWeaponVisual(rig, weapon) {
           if (!rig || !rig.katana || !weapon || typeof window.THREE === 'undefined') return;
@@ -954,6 +965,19 @@
             this.scene.add(line);
             this.runnerLaneLines.push(line);
           }
+
+          this.runnerTrail = new THREE.Group();
+          for (let i = 0; i < 22; i++) {
+            const spark = new THREE.Mesh(
+              new THREE.SphereGeometry(0.035 + (i % 4) * 0.012, 6, 6),
+              new THREE.MeshBasicMaterial({ color:[0x22d3ee,0xfacc15,0xf472b6,0x34d399][i % 4], transparent:true, opacity:0.72 })
+            );
+            spark.position.set((Math.random() - 0.5) * 8.2, 0.25 + Math.random() * 2.5, -6 - i * 4);
+            spark.userData.baseZ = spark.position.z;
+            spark.userData.phase = Math.random() * Math.PI * 2;
+            this.runnerTrail.add(spark);
+          }
+          this.scene.add(this.runnerTrail);
 
           for (let i = 0; i < 12; i++) {
             const side = i % 2 === 0 ? -1 : 1;
@@ -1049,7 +1073,21 @@
           this.runnerRoad.visible = true;
           const roadColors = [0x1a5570, 0x31548a, 0x6a3845, 0x4e3b72];
           this.runnerRoad.material = new THREE.MeshStandardMaterial({ color:roadColors[Runner.zoneIdx % roadColors.length], roughness:0.38, metalness:0.22 });
-          this.runnerLaneLines.forEach(line => { line.visible = true; line.material.color.setHex(0x87dfff); });
+          this.runnerLaneLines.forEach((line, index) => {
+            line.visible = true;
+            line.material.color.setHex([0x22d3ee,0xf472b6][index % 2]);
+            line.material.transparent = true;
+            line.material.opacity = 0.82;
+          });
+          if (this.runnerTrail) {
+            this.runnerTrail.visible = true;
+            for (const spark of this.runnerTrail.children) {
+              spark.position.z = spark.userData.baseZ + ((Runner.trackOffset + 4) % 88);
+              if (spark.position.z > 12) spark.position.z -= 88;
+              spark.position.y += Math.sin(nowSec * 2.8 + spark.userData.phase) * 0.0018;
+              spark.scale.setScalar(0.75 + (Math.sin(nowSec * 5 + spark.userData.phase) + 1) * 0.28);
+            }
+          }
           this.p2Rig.root.visible = false;
 
           this.p1Rig.root.visible = true;
@@ -1066,6 +1104,18 @@
           }
           this.p1Rig.root.rotation.y = 0;
           this.p1Rig.root.rotation.z = Runner.grounded ? Math.sin(runPhase) * 0.018 : 0;
+          if (Runner.grounded) {
+            const stride = Runner.slideTimer > 0 ? 0.12 : Math.sin(runPhase) * 0.68;
+            this.p1Rig.leftLegPivot.rotation.x = stride;
+            this.p1Rig.rightLegPivot.rotation.x = -stride;
+            this.p1Rig.leftArmPivot.rotation.x = -stride * 0.82;
+            this.p1Rig.rightArmPivot.rotation.x = stride * 0.82;
+          } else {
+            this.p1Rig.leftLegPivot.rotation.x = -0.72;
+            this.p1Rig.rightLegPivot.rotation.x = 0.48;
+            this.p1Rig.leftArmPivot.rotation.x = 0.38;
+            this.p1Rig.rightArmPivot.rotation.x = -0.38;
+          }
           this.p1Rig.root.scale.setScalar(Runner.slideTimer > 0 ? 1.12 : 1.35);
           this.p1Rig.katana.rotation.x = Runner.slashTimer > 0
             ? -0.85 + Math.sin((0.25 - Runner.slashTimer) * 18) * 0.32
@@ -1784,6 +1834,9 @@
             Engine3D.runnerRoad.visible = false;
             Engine3D.runnerLaneLines.forEach(function (line) { line.visible = false; });
             Engine3D.p1Rig.root.scale.setScalar(1);
+            Engine3D.p1Rig.root.rotation.z = 0;
+            if (Engine3D.p1Rig.leftLegPivot) { Engine3D.p1Rig.leftLegPivot.rotation.x = 0; Engine3D.p1Rig.rightLegPivot.rotation.x = 0; Engine3D.p1Rig.leftArmPivot.rotation.x = 0; Engine3D.p1Rig.rightArmPivot.rotation.x = 0; }
+            if (Engine3D.runnerTrail) Engine3D.runnerTrail.visible = false;
             Engine3D.p2Rig.root.visible = true;
             Engine3D.scene.background.setHex(0x081126);
             Engine3D.scene.fog = new THREE.FogExp2(0x081126, 0.018);
