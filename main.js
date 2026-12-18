@@ -737,7 +737,7 @@
         const sorted = Runner.entities.slice().sort((a, b) => b.z - a.z);
         for (let i = 0; i < sorted.length; i++) {
           const ent = sorted[i]; if (!ent || ent.broken) continue;
-          const progress = Math.max(0, Math.min(1, 1 + ent.z / 54));
+          const progress = Math.max(0, Math.min(1, (ent.z - RUNNER_CFG.Z_FAR) / -RUNNER_CFG.Z_FAR));
           const screenX = w - progress * (w * 0.78);
           const sc = Math.max(0.90, Math.min(1.18, w / 1000));
           const pt = { sx:screenX, sy:groundY, sc:sc };
@@ -1599,184 +1599,128 @@
         updateFighter(ai, tg, dt, nowSec, move, guard);
       }
 
-      /* Runner Turbo Controls & Mechanics (Near-Miss Graze + Fever Mode) */
-      function runnerLane(d) {
-        if (window.GameState.mode !== 'runner' || !window.GameState.active || window.GameState.paused || Runner.shields <= 0) return;
-        if (d < 0) runnerJump(); else runnerSlide();
+      /* ===== Subway Surfers-Style Runner Mode ONLY (Isolated) ===== */
+      const RUNNER_CFG = {
+        Z_CAM:16, Z_FAR:-96, Z_CULL:22, LANE_HALF_RATIO:1.5,
+        GRAVITY:46, JUMP_VY:15.5, FAST_FALL_VY:-32, SLIDE_DUR:0.54, LANE_SWITCH_SPEED:16,
+        PLAYER_STAND_H:1.45, PLAYER_SLIDE_H:0.62,
+        OBS:{
+          TRAIN:{w:0.82,h:1.95,len:16.0,hitZ:0.58}, LOW:{w:0.84,h:0.82,len:1.1,hitZ:0.95,clearY:0.72},
+          HIGH:{w:0.88,h:1.05,bottomY:0.90,len:1.0,hitZ:0.95}, AXE:{w:0.82,h:0.74,len:0.9,hitZ:0.95,clearY:0.66},
+          RIFT:{w:0.86,h:0.16,len:2.2,hitZ:1.15,clearY:0.35}, FIRE:{w:0.66,h:1.55,len:1.1,hitZ:0.95},
+          CRYSTAL:{w:0.64,h:1.38,len:1.2,hitZ:1.05}, KNIGHT:{w:0.66,h:1.55,len:1.4,hitZ:1.05},
+          ORB:{r:0.25,y:0.52,hitZ:1.35}, SHIELD_ORB:{r:0.34,y:0.66,hitZ:1.45}, THUNDER_ORB:{r:0.34,y:0.66,hitZ:1.45}
+        },
+        ZONES:[
+          {name:'ด่าน 1 • มหานครแสงตะวัน',skyTop:'#0ea5e9',skyMid:'#7dd3fc',skyBot:'#fef9c3',city:'#64748b',cityFar:'#94a3b8',grass:'#22c55e',grassEdge:'#16a34a',bed:'#cbd5e1',bedEdge:'#f8fafc',sleeper:'#64748b'},
+          {name:'ด่าน 2 • สะพานอ่าวฟ้าใส',skyTop:'#0284c7',skyMid:'#67e8f9',skyBot:'#e0f2fe',city:'#475569',cityFar:'#7dd3fc',grass:'#0ea5e9',grassEdge:'#38bdf8',bed:'#e2e8f0',bedEdge:'#ffffff',sleeper:'#475569'},
+          {name:'ด่าน 3 • ถนนสีทองยามเย็น',skyTop:'#2563eb',skyMid:'#fb923c',skyBot:'#fef08a',city:'#57534e',cityFar:'#9ca3af',grass:'#65a30d',grassEdge:'#4d7c0f',bed:'#d6d3d1',bedEdge:'#fef3c7',sleeper:'#57534e'},
+          {name:'ด่าน 4 • เมืองชายทะเล',skyTop:'#06b6d4',skyMid:'#a5f3fc',skyBot:'#fffbeb',city:'#475569',cityFar:'#67e8f9',grass:'#10b981',grassEdge:'#059669',bed:'#e5e7eb',bedEdge:'#fef9c3',sleeper:'#64748b'}
+        ],
+        TRAIN_COLORS:[
+          {body:'#ef4444',side:'#b91c1c',roof:'#fca5a5',stripe:'#fef08a'},
+          {body:'#0284c7',side:'#0369a1',roof:'#7dd3fc',stripe:'#fde047'},
+          {body:'#10b981',side:'#047857',roof:'#6ee7b7',stripe:'#f8fafc'},
+          {body:'#f59e0b',side:'#b45309',roof:'#fde68a',stripe:'#1e293b'}
+        ]
+      };
+
+      const runnerPosMod=(n,m)=>((n%m)+m)%m;
+      const isRunnerActive=()=>window.GameState.mode==='runner'&&window.GameState.active&&!window.GameState.paused&&Runner.shields>0;
+
+      function runnerLane(d){
+        if(!isRunnerActive())return;
+        const next=Math.max(-1,Math.min(1,Runner.lane+(d<0?-1:1)));
+        if(next!==Runner.lane){Runner.prevLane=Runner.lane;Runner.lane=next;if(typeof SoundFX!=="undefined"&&SoundFX.slide)SoundFX.slide();}
       }
-      function runnerJump() {
-        if (window.GameState.mode !== 'runner' || !window.GameState.active || window.GameState.paused || Runner.shields <= 0) return;
-        if (Runner.grounded) { Runner.vy = 14.8; Runner.grounded = false; Runner.slideTimer = 0; SoundFX.jump(); }
+      function runnerJump(){
+        if(!isRunnerActive())return;
+        if(Runner.grounded){Runner.vy=RUNNER_CFG.JUMP_VY;Runner.grounded=false;Runner.slideTimer=0;if(typeof SoundFX!=="undefined"&&SoundFX.jump)SoundFX.jump();}
       }
-      function runnerSlide() {
-        if (window.GameState.mode !== 'runner' || !window.GameState.active || window.GameState.paused || Runner.shields <= 0) return;
-        Runner.slideTimer = 0.48; if (!Runner.grounded) Runner.vy = -30.5; SoundFX.slide();
+      function runnerSlide(){
+        if(!isRunnerActive())return;
+        Runner.slideTimer=RUNNER_CFG.SLIDE_DUR;if(!Runner.grounded)Runner.vy=RUNNER_CFG.FAST_FALL_VY;if(typeof SoundFX!=="undefined"&&SoundFX.slide)SoundFX.slide();
       }
-      function runnerSlash() {
-        if (window.GameState.mode !== 'runner' || !window.GameState.active || window.GameState.paused || Runner.shields <= 0) return;
-        if (Runner.slashCooldown <= 0) { Runner.slashTimer = 0.25; Runner.slashCooldown = 0.15; SoundFX.swing(2); }
+      function runnerSlash(){
+        if(!isRunnerActive())return;
+        if(Runner.slashCooldown<=0){Runner.slashTimer=0.25;Runner.slashCooldown=0.22;if(typeof SoundFX!=="undefined"&&SoundFX.swing)SoundFX.swing(2);}
       }
+
+      function initRunnerTouchControls(targetCanvas){
+        if(!targetCanvas||targetCanvas._runnerSwipeBound)return;
+        targetCanvas._runnerSwipeBound=true;let sx=0,sy=0,tracking=false;
+        targetCanvas.addEventListener('touchstart',(e)=>{if(!isRunnerActive()||!e.touches.length)return;tracking=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY;},{passive:true});
+        targetCanvas.addEventListener('touchmove',(e)=>{if(tracking&&isRunnerActive())e.preventDefault();},{passive:false});
+        targetCanvas.addEventListener('touchend',(e)=>{if(!tracking||!isRunnerActive()||!e.changedTouches.length){tracking=false;return;}tracking=false;const dx=e.changedTouches[0].clientX-sx,dy=e.changedTouches[0].clientY-sy,adx=Math.abs(dx),ady=Math.abs(dy);if(adx<24&&ady<24)return;if(adx>ady)runnerLane(dx<0?-1:1);else if(dy<0)runnerJump();else runnerSlide();},{passive:true});
+      }
+      initRunnerTouchControls(document);
+
+      function spawnCoinLine(lane,startZ,count,spacing=3.2,y=RUNNER_CFG.OBS.ORB.y){for(let i=0;i<count;i++)Runner.entities.push({type:'ORB',lane,z:startZ-i*spacing,y,broken:false,isSet:true});}
+      function spawnCoinArc(lane,centerZ,count=5,spacing=2.5,peakY=1.88){const half=(count-1)*0.5;for(let i=0;i<count;i++){const t=i/Math.max(1,count-1);const y=RUNNER_CFG.OBS.ORB.y+Math.sin(t*Math.PI)*(peakY-RUNNER_CFG.OBS.ORB.y);Runner.entities.push({type:'ORB',lane,z:centerZ+(i-half)*spacing,y,broken:false,isSet:true});}}
+      function spawnTrain(lane,z,moving=false){const spec=RUNNER_CFG.OBS.TRAIN;Runner.entities.push({type:'PILLAR',lane,z,len:spec.len,colorIdx:Math.floor(Math.random()*RUNNER_CFG.TRAIN_COLORS.length),extraSpeed:moving?10:0,broken:false,hit:false,grazed:false});}
 
       function spawnRunnerWave() {
-        const lanes = [0], wi = Runner.waveIndex++, pat = wi % 5;
-        const safe = lanes[Math.floor(Math.random() * 3)];
-        const lowTypes = ['LOW', 'AXE', 'RIFT'];
-        // เริ่มด้วยรูปแบบง่าย ๆ และค่อยเพิ่มอุปสรรคเมื่อผู้เล่นวิ่งไกลขึ้น
-        if (Runner.distance < 150) {
-          Runner.entities.push({ type: 'ORB', lane: 0, z: -54, broken: false });
-          Runner.entities.push({ type: 'ORB', lane: 0, z: -61, broken: false });
-          if (Runner.shields < 3 && wi % 4 === 0) Runner.entities.push({ type: 'SHIELD_ORB', lane: 0, z: -68, broken: false });
-          return;
-        }
-        if (pat === 0) {
-          for (const ln of lanes) {
-            if (ln === safe) {
-              const r = Math.random();
-              Runner.entities.push({ type: (r < 0.12 && Runner.shields < 3) ? 'SHIELD_ORB' : (r < 0.2 ? 'THUNDER_ORB' : 'ORB'), lane: 0, z: -54, broken: false });
-            } else Runner.entities.push({ type: 'PILLAR', lane: 0, z: -54, broken: false });
-          }
-        } else if (pat === 1) {
-          const mix = [lowTypes[Math.floor(Math.random() * lowTypes.length)], 'HIGH', 'CRYSTAL'].sort(() => Math.random() - 0.5);
-          for (let i = 0; i < 3; i++) Runner.entities.push({ type: mix[i], lane: 0, z: -54 - i * 4, broken: false });
-        } else if (pat === 2) {
-          for (const ln of lanes) {
-            if (ln !== safe) Runner.entities.push({ type: 'PILLAR', lane: ln, z: -52, broken: false });
-          }
-          Runner.nextWaveGap += 4.5;
-        } else if (pat === 3) {
-          for (const ln of lanes) {
-            if (ln === safe) for (let k = 0; k < 3; k++) Runner.entities.push({ type: 'CRYSTAL', lane: 0, z: -52 - k * 3.4, broken: false });
-            else Runner.entities.push({ type: 'PILLAR', lane: ln, z: -54, broken: false });
-          }
-          Runner.nextWaveGap += 4.5;
-        } else {
-          for (const ln of lanes) {
-            if (ln === safe) Runner.entities.push({ type: 'KNIGHT', lane: 0, z: -54, broken: false, extraSpeed: 10 });
-            else Runner.entities.push({ type: 'LOW', lane: ln, z: -54, broken: false });
-          }
-        }
+        const allLanes=[-1,0,1]; const wi=Runner.waveIndex++; const zStart=RUNNER_CFG.Z_FAR; const safeLane=allLanes[Math.floor(Math.random()*allLanes.length)];
+        if(Runner.distance<120){spawnCoinLine(safeLane,zStart,5,3.2);if(wi%2===1)Runner.entities.push({type:'LOW',lane:safeLane,z:zStart-6,len:RUNNER_CFG.OBS.LOW.len,broken:false,hit:false,grazed:false});Runner.nextWaveGap=24;return;}
+        const pat=wi%5;
+        if(pat===0){for(const ln of allLanes){if(ln===safeLane)spawnCoinLine(ln,zStart+2,6,3.0);else spawnTrain(ln,zStart,false);}Runner.nextWaveGap=31;}
+        else if(pat===1){const other=allLanes.filter(l=>l!==safeLane);Runner.entities.push({type:'LOW',lane:safeLane,z:zStart,len:RUNNER_CFG.OBS.LOW.len,broken:false,hit:false,grazed:false});spawnCoinArc(safeLane,zStart,5,2.4,1.9);Runner.entities.push({type:'HIGH',lane:other[0],z:zStart,len:RUNNER_CFG.OBS.HIGH.len,broken:false,hit:false,grazed:false});spawnCoinLine(other[0],zStart+3,4,2.8,0.42);if(Math.random()<0.7)spawnTrain(other[1],zStart,false);Runner.nextWaveGap=28;}
+        else if(pat===2){const other=allLanes.filter(l=>l!==safeLane);spawnTrain(other[0],zStart,Runner.distance>=220);if(Math.random()<0.55)Runner.entities.push({type:'LOW',lane:other[1],z:zStart,len:RUNNER_CFG.OBS.LOW.len,broken:false,hit:false,grazed:false});else spawnTrain(other[1],zStart,false);const r=Math.random();if(r<0.16&&Runner.shields<Runner.maxShields)Runner.entities.push({type:'SHIELD_ORB',lane:safeLane,z:zStart-3,y:RUNNER_CFG.OBS.SHIELD_ORB.y,broken:false});else if(r<0.28)Runner.entities.push({type:'THUNDER_ORB',lane:safeLane,z:zStart-3,y:RUNNER_CFG.OBS.THUNDER_ORB.y,broken:false});spawnCoinLine(safeLane,zStart+4,5,3.1);Runner.nextWaveGap=32;}
+        else if(pat===3){const other=allLanes.filter(l=>l!==safeLane);Runner.entities.push({type:'HIGH',lane:safeLane,z:zStart,len:RUNNER_CFG.OBS.HIGH.len,broken:false,hit:false,grazed:false});spawnCoinLine(safeLane,zStart+2,5,2.8,0.42);Runner.entities.push({type:'CRYSTAL',lane:other[0],z:zStart,len:RUNNER_CFG.OBS.CRYSTAL.len,broken:false,hit:false,grazed:false});spawnTrain(other[1],zStart,false);Runner.nextWaveGap=29;}
+        else{const shuffled=allLanes.slice().sort(()=>Math.random()-0.5);Runner.entities.push({type:'LOW',lane:shuffled[0],z:zStart,len:RUNNER_CFG.OBS.LOW.len,broken:false,hit:false,grazed:false});Runner.entities.push({type:'HIGH',lane:shuffled[1],z:zStart,len:RUNNER_CFG.OBS.HIGH.len,broken:false,hit:false,grazed:false});spawnCoinLine(shuffled[2],zStart+2,6,3.0);Runner.nextWaveGap=25;}
+      }
 
-        if (Runner.distance >= 240 && wi % 3 === 0) {
-          Runner.entities.push({ type:'THUNDER_ORB', lane:0, z:-68, broken:false });
-        }
-        if (Runner.distance >= 420 && wi % 4 === 0) {
-          const orbLane = 0;
-          Runner.entities.push({ type:'ORB', lane:orbLane, z:-74, broken:false });
-          Runner.entities.push({ type:'ORB', lane:orbLane, z:-81, broken:false });
-          Runner.entities.push({ type:'ORB', lane:orbLane, z:-88, broken:false });
+      function applyRunnerDamage(ent){
+        if(Runner.invuln>0||Runner.graceTimer>0)return;
+        ent.hit=true;Runner.shields=Math.max(0,Runner.shields-1);Runner.orbStreak=0;Runner.mult=1;Runner.invuln=1.45;Runner.hitFlash=0.28;
+        if(typeof SoundFX!=="undefined"&&SoundFX.hit)SoundFX.hit(1);
+        if(typeof spawnDamageText==='function')spawnDamageText(Runner.lanePos*0.6,0.8,'💥 ชน! -1 เกราะ','#ef4444');
+        if(ent.type==='PILLAR'&&ent.z>0.6&&Runner.prevLane!==ent.lane)Runner.lane=Runner.prevLane;
+        if(Runner.shields<=0){
+          const fs=Math.floor(Runner.score),fd=Math.floor(Runner.distance);
+          if(fs>window.GameState.career.bestRunnerScore)window.GameState.career.bestRunnerScore=fs;
+          if(fd>window.GameState.career.bestRunnerDist)window.GameState.career.bestRunnerDist=fd;
+          if(fd>=1000)window.unlockAchievement('runner_1000');
+          window.saveCareer();if(typeof SoundFX!=="undefined"&&SoundFX.gong)SoundFX.gong();if(typeof showBanner==='function')showBanner('สิ้นสุดการวิ่ง!');
+          setTimeout(()=>{if(window.GameState.active&&window.GameState.mode==='runner')openEndModal(true,fs>=window.GameState.career.bestRunnerScore);},1050);
         }
       }
 
-      function updateRunner(dt) {
-        if (Runner.shields <= 0) return;
-        if (Runner.graceTimer > 0) Runner.graceTimer -= dt;
-        Runner.speed = Math.min(36.0, Runner.baseSpeed + Runner.distance * 0.008);
-        const stepZ = Runner.speed * dt;
-        Runner.distance += stepZ * 0.55;
-        Runner.score += stepZ * 2.2 * Runner.mult * (Runner.feverTimer > 0 ? 1.5 : 1);
-        Runner.trackOffset += stepZ;
-        const nextZone = Math.floor(Runner.distance / 600) % 4;
-        if (nextZone !== Runner.zoneIdx) {
-          Runner.zoneIdx = nextZone;
-          showBanner(['ด่าน 1 • ป่าเงารัตติกาล','ด่าน 2 • สะพานจันทรา','ด่าน 3 • ปราสาทศิลาแดง','ด่าน 4 • วังอสุรกาย'][nextZone]);
-        }
-        Runner.stageText = [
-          'ด่าน 1 • ป่าเงารัตติกาล',
-          'ด่าน 2 • สะพานจันทรา',
-          'ด่าน 3 • ปราสาทศิลาแดง',
-          'ด่าน 4 • วังอสุรกาย'
-        ][Runner.zoneIdx];
-        if (Runner.invuln > 0) Runner.invuln -= dt; if (Runner.thunderTimer > 0) Runner.thunderTimer -= dt;
-        if (Runner.feverTimer > 0) Runner.feverTimer -= dt;
-        if (Runner.slideTimer > 0) Runner.slideTimer -= dt; if (Runner.slashTimer > 0) Runner.slashTimer -= dt;
-        if (Runner.slashCooldown > 0) Runner.slashCooldown -= dt;
+      function updateRunnerHUD(){
+        const sh=document.getElementById('runner-shields');if(sh)sh.textContent=Array.from({length:Runner.maxShields},(_,i)=>(i<Runner.shields?'♦':'◇')).join(' ');
+        const dt=document.getElementById('runner-dist-text');if(dt)dt.textContent=Math.floor(Runner.distance)+' m';
+        const mt=document.getElementById('runner-mult-text');if(mt)mt.textContent='x'+Runner.mult;
+        const st=document.getElementById('runner-speed-text');if(st)st.textContent=(Runner.speed/Runner.baseSpeed).toFixed(1)+'x';
+        const zt=document.getElementById('runner-zone-text');if(zt)zt.textContent=Runner.stageText;
+        const sc=document.getElementById('runner-score-text');if(sc)sc.textContent=Math.floor(Runner.score).toLocaleString('en-US');
+        const cn=document.getElementById('runner-coin-text');if(cn)cn.textContent='🪙 '+Runner.coins;
+        const mCard=document.getElementById('runner-mission-card');
+        if(mCard&&window.GameState.mode==='runner'){mCard.classList.remove('hidden');const goal=Math.max(500,Math.ceil((Runner.distance+1)/500)*500),pct=Math.min(100,Runner.distance/goal*100);const mName=document.getElementById('runner-mission-name'),mFill=document.getElementById('runner-mission-fill'),mCount=document.getElementById('runner-mission-count');if(mName)mName.textContent='ภารกิจวิ่ง '+goal+' ม.';if(mFill)mFill.style.width=pct.toFixed(1)+'%';if(mCount)mCount.textContent=Math.floor(Runner.distance)+' / '+goal;}
+      }
 
-        const fv = document.getElementById('fever-vignette');
-        if (fv) fv.style.opacity = Runner.feverTimer > 0 ? '0.45' : '0';
-        const fb = document.getElementById('runner-fever-badge');
-        if (fb) fb.classList.toggle('hidden', Runner.feverTimer <= 0);
-
-        Runner.x = damp(Runner.x, Runner.lane * LANE_WIDTH, 28, dt);
-        if (!Runner.grounded || Runner.y > 0) { Runner.y += Runner.vy * dt; Runner.vy -= 44 * dt; if (Runner.y <= 0) { Runner.y = 0; Runner.vy = 0; Runner.grounded = true; } }
-
-        Runner.spawnDistAccum += stepZ;
-        if (Runner.spawnDistAccum >= Runner.nextWaveGap) {
-          Runner.spawnDistAccum = 0; Runner.nextWaveGap = Runner.graceTimer > 0
-            ? 20.0
-            : Math.max(13.5, 18.0 - (Runner.speed - Runner.baseSpeed) * 0.12);
-          if (Runner.graceTimer <= 0) spawnRunnerWave();
+      function updateRunner(dt){
+        if(Runner.shields<=0)return;
+        const safeDt=Math.min(0.05,Math.max(0.001,dt));
+        if(Runner.graceTimer>0)Runner.graceTimer-=safeDt;if(Runner.hitFlash>0)Runner.hitFlash-=safeDt;
+        Runner.speed=Math.min(40.0,Runner.baseSpeed+Runner.distance*0.009);const stepZ=Runner.speed*safeDt;
+        Runner.distance+=stepZ*0.55;Runner.score+=stepZ*2.0*Runner.mult*(Runner.feverTimer>0?1.5:1);Runner.trackOffset+=stepZ;
+        const nextZone=Math.floor(Runner.distance/600)%RUNNER_CFG.ZONES.length;if(nextZone!==Runner.zoneIdx){Runner.zoneIdx=nextZone;if(typeof showBanner==='function')showBanner(RUNNER_CFG.ZONES[nextZone].name);}Runner.stageText=RUNNER_CFG.ZONES[Runner.zoneIdx].name;
+        if(Runner.invuln>0)Runner.invuln-=safeDt;if(Runner.thunderTimer>0)Runner.thunderTimer-=safeDt;if(Runner.feverTimer>0)Runner.feverTimer-=safeDt;if(Runner.slideTimer>0)Runner.slideTimer-=safeDt;if(Runner.slashTimer>0)Runner.slashTimer-=safeDt;if(Runner.slashCooldown>0)Runner.slashCooldown-=safeDt;
+        const fv=document.getElementById('fever-vignette');if(fv)fv.style.opacity=Runner.feverTimer>0?'0.4':'0';const fb=document.getElementById('runner-fever-badge');if(fb)fb.classList.toggle('hidden',Runner.feverTimer<=0);
+        Runner.lanePos=typeof damp==='function'?damp(Runner.lanePos,Runner.lane,RUNNER_CFG.LANE_SWITCH_SPEED,safeDt):Runner.lanePos+(Runner.lane-Runner.lanePos)*Math.min(1,safeDt*RUNNER_CFG.LANE_SWITCH_SPEED);const lw=(typeof LANE_WIDTH==='number'&&LANE_WIDTH>0)?LANE_WIDTH:2.6;Runner.x=Runner.lanePos*lw;
+        if(!Runner.grounded||Runner.y>0){Runner.y+=Runner.vy*safeDt;Runner.vy-=RUNNER_CFG.GRAVITY*safeDt;if(Runner.y<=0){Runner.y=0;Runner.vy=0;Runner.grounded=true;}}
+        Runner.spawnDistAccum+=stepZ;if(Runner.spawnDistAccum>=Runner.nextWaveGap){Runner.spawnDistAccum=0;spawnRunnerWave();}
+        const isSliding=Runner.slideTimer>0;const playerTopY=Runner.y+(isSliding?RUNNER_CFG.PLAYER_SLIDE_H:RUNNER_CFG.PLAYER_STAND_H);
+        for(let i=Runner.entities.length-1;i>=0;i--){const ent=Runner.entities[i];if(!ent)continue;ent.z+=stepZ+(ent.extraSpeed||0)*safeDt;if(ent.z-(ent.len||0)>RUNNER_CFG.Z_CULL){Runner.entities.splice(i,1);continue;}if(ent.broken)continue;
+          const isPickup=ent.type==='ORB'||ent.type==='SHIELD_ORB'||ent.type==='THUNDER_ORB';
+          if(Runner.feverTimer>0&&ent.type==='ORB'&&ent.z>-20&&ent.z<2.2)ent.lane+=(Runner.lanePos-ent.lane)*Math.min(1,safeDt*12);
+          const laneDiff=Math.abs(Runner.lanePos-ent.lane);
+          if(isPickup){const spec=RUNNER_CFG.OBS[ent.type];const ey=typeof ent.y==='number'?ent.y:spec.y;const yHit=ey>=Runner.y-0.55&&ey<=playerTopY+0.55;if(Math.abs(ent.z)<spec.hitZ&&laneDiff<0.58&&yHit){ent.broken=true;if(ent.type==='ORB'){Runner.coins+=1;Runner.orbStreak+=1;Runner.mult=Math.min(5,1+Math.floor(Runner.orbStreak/10));Runner.score+=15*Runner.mult;if(Runner.orbStreak>0&&Runner.orbStreak%25===0)Runner.feverTimer=6.0;if(typeof SoundFX!=="undefined"&&SoundFX.coin)SoundFX.coin();}else if(ent.type==='SHIELD_ORB'){Runner.shields=Math.min(Runner.maxShields,Runner.shields+1);Runner.score+=120;if(typeof spawnDamageText==='function')spawnDamageText(Runner.lanePos*0.6,0.9,'🛡 +1 เกราะ','#10b981');}else if(ent.type==='THUNDER_ORB'){Runner.thunderTimer=5.0;Runner.feverTimer=Math.max(Runner.feverTimer,4.0);Runner.score+=150;if(typeof spawnDamageText==='function')spawnDamageText(Runner.lanePos*0.6,0.9,'⚡ พลังดูดเหรียญ!','#f59e0b');}}continue;}
+          const spec=RUNNER_CFG.OBS[ent.type]||RUNNER_CFG.OBS.LOW;const zBack=ent.z-(ent.len||spec.len||1);const zOverlap=ent.z>=-spec.hitZ&&zBack<=spec.hitZ;
+          if(!ent.hit&&zOverlap&&laneDiff<0.48){if((ent.type==='CRYSTAL'||ent.type==='KNIGHT')&&(Runner.slashTimer>0||Runner.thunderTimer>0)){ent.broken=true;Runner.crystalsBroken+=1;Runner.score+=100*Runner.mult;if(typeof spawnDamageText==='function')spawnDamageText(Runner.lanePos*0.6,0.8,'⚔ ทำลาย +100','#0284c7');continue;}if(Runner.thunderTimer>0&&ent.type!=="PILLAR"){ent.broken=true;Runner.score+=60;continue;}const clearedLow=(ent.type==='LOW'||ent.type==='AXE'||ent.type==='RIFT')&&Runner.y>= (spec.clearY||0.72);const clearedHigh=ent.type==='HIGH'&&playerTopY<=spec.bottomY+0.06;if(!clearedLow&&!clearedHigh){applyRunnerDamage(ent);continue;}}
+          if(!ent.grazed&&!ent.hit&&!ent.broken&&zBack>0.6&&zBack<4.0){const nearSide=laneDiff>=0.48&&laneDiff<1.25;if(nearSide||laneDiff<0.48){ent.grazed=true;Runner.score+=50;if(typeof SoundFX!=="undefined"&&SoundFX.graze)SoundFX.graze();}}
         }
-        for (let i = Runner.entities.length - 1; i >= 0; i--) {
-          const ent = Runner.entities[i]; if (!ent) continue;
-          ent.z += stepZ + (ent.extraSpeed || 0) * dt;
-          ent.lane = 0;
-          // Fever mode keeps orbs at the side-scroller hitline.
-          if (Runner.feverTimer > 0 && ent.type === 'ORB' && ent.z > -18 && ent.z < 2) ent.lane = 0;
-          // Near-miss / Graze bonus
-          if (!ent.grazed && !ent.broken && ent.type !== 'ORB' && ent.z >= -2 && ent.z <= 2 && Math.abs(Runner.x) < 0.5) {
-            ent.grazed = true; Runner.score += 80; SoundFX.graze();
-            spawnDamageText(Runner.x * 0.4, 0, '⚡ เฉียดตาย +80', '#67e8f9');
-          }
-          if (!ent.broken && Math.abs(ent.z) < 1.1 && Math.abs(Runner.x) < 0.5) {
-            if (ent.type === 'ORB') {
-              ent.broken = true; Runner.orbStreak++;
-              const prevM = Runner.mult;
-              Runner.mult = Math.min(8, 1 + Math.floor(Runner.orbStreak / 4));
-              Runner.score += 32 * Runner.mult; SoundFX.orb(Runner.orbStreak);
-              if (Runner.mult === 8 && prevM < 8) {
-                Runner.feverTimer = 6.0; SoundFX.fever(); window.unlockAchievement('fever_trig');
-                showBanner('🔥 FEVER คลั่งแสงจันทร์!');
-              }
-            } else if (ent.type === 'SHIELD_ORB') {
-              ent.broken = true; Runner.shields = Math.min(3, Runner.shields + 1); SoundFX.parry();
-            } else if (ent.type === 'THUNDER_ORB') {
-              ent.broken = true; Runner.thunderTimer = 4.0; SoundFX.parry();
-            } else if (Runner.thunderTimer > 0) {
-              ent.broken = true; Runner.score += 120; SoundFX.shatter();
-            } else if ((ent.type === 'CRYSTAL' || ent.type === 'KNIGHT') && Runner.slashTimer > 0) {
-              ent.broken = true; Runner.crystalsBroken++;
-              Runner.score += (ent.type === 'KNIGHT' ? 250 : 150) * Runner.mult; SoundFX.shatter();
-            } else {
-              const ok = ((ent.type === 'LOW' || ent.type === 'AXE' || ent.type === 'RIFT') && Runner.y > 0.72) || (ent.type === 'HIGH' && Runner.slideTimer > 0);
-              if (!ok) {
-                ent.broken = true;
-                if (Runner.invuln <= 0) {
-                  Runner.shields -= 1; Runner.invuln = 1.8; Runner.orbStreak = 0; Runner.mult = 1; Runner.feverTimer = 0;
-                  SoundFX.hit(true, true);
-                  if (Runner.shields <= 0) {
-                    const fs = Math.floor(Runner.score), fd = Math.floor(Runner.distance);
-                    if (fs > window.GameState.career.bestRunnerScore) window.GameState.career.bestRunnerScore = fs;
-                    if (fd > window.GameState.career.bestRunnerDist) window.GameState.career.bestRunnerDist = fd;
-                    if (fd >= 1000) window.unlockAchievement('runner_1000');
-                    window.saveCareer(); SoundFX.gong(); showBanner('สิ้นสุดการวิ่ง!');
-                    setTimeout(() => { if (window.GameState.active && window.GameState.mode === 'runner') openEndModal(true, fs >= window.GameState.career.bestRunnerScore); }, 1050);
-                  }
-                }
-              }
-            }
-          }
-          if (ent.z > 8) Runner.entities.splice(i, 1);
-        }
-
-        const setT = (id, v) => { const e = document.getElementById(id); if (e) e.textContent = v; };
-        setT('runner-dist-text', Math.floor(Runner.distance) + ' m');
-        setT('runner-score-text', Math.floor(Runner.score).toLocaleString());
-        setT('runner-coin-text', '🪙 ' + Math.floor(Runner.crystalsBroken));
-        const missionCard = document.getElementById('runner-mission-card');
-        if (missionCard) {
-          missionCard.classList.toggle('hidden', Runner.distance < 10);
-          const missionGoal = 500;
-          const missionPct = Math.max(0, Math.min(100, (Runner.distance / missionGoal) * 100));
-          setT('runner-mission-count', Math.floor(Runner.distance) + ' / ' + missionGoal);
-          const missionFill = document.getElementById('runner-mission-fill'); if (missionFill) missionFill.style.width = missionPct + '%';
-        }
-        setT('runner-mult-text', 'x' + Runner.mult);
-        setT('runner-speed-text', (Runner.speed / Runner.baseSpeed).toFixed(1) + 'x');
-        setT('runner-zone-text', Runner.graceTimer > 0
-          ? ('เริ่มช้าลง • ฝึก ' + Math.ceil(Runner.graceTimer) + ' วิ')
-          : Runner.stageText);
-        const sh = document.getElementById('runner-shields');
-        if (sh) { let s = ''; for (let k = 0; k < 3; k++) s += k < Runner.shields ? '<span style="color:#22d3ee;">♦ </span>' : '<span style="color:#334155;">♦ </span>'; sh.innerHTML = s; }
+        updateRunnerHUD();
       }
 
       function updateComboUI(cnt, dmg, stylePts) {
@@ -1961,6 +1905,8 @@
           document.getElementById('runner-hud-bars').classList.toggle('hidden', !isRun);
           document.getElementById('combat-action-btns').classList.toggle('hidden', isRun);
           document.getElementById('runner-action-btns').classList.toggle('hidden', !isRun);
+          const runnerMission = document.getElementById('runner-mission-card');
+          if (runnerMission) runnerMission.classList.toggle('hidden', !isRun);
 
           const badge = document.getElementById('hud-mode-badge'), extra = document.getElementById('hud-extra-badge'), train = document.getElementById('training-controls');
           extra.classList.add('hidden'); train.classList.add('hidden');
