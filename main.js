@@ -203,23 +203,26 @@
         p2: createFighter(2.9, -1),
         particles: [], dust: [], flares: [], shockwaves: [], afterimages: [],
         runner: {
-          lane: 0, x: 0, y: 0, vy: 0, grounded: true,
+          lane: 0, lanePos: 0, prevLane: 0, x: 0, y: 0, vy: 0, grounded: true,
           slideTimer: 0, slashTimer: 0, slashCooldown: 0,
-          invuln: 0, thunderTimer: 0, feverTimer: 0, shields: 3, crystalsBroken: 0,
-          graceTimer: 6.0,
-          baseSpeed: 22.0, speed: 22.0, distance: 0, score: 0,
+          invuln: 0, thunderTimer: 0, feverTimer: 0,
+          shields: 3, maxShields: 3, coins: 0, crystalsBroken: 0,
+          graceTimer: 3.0, hitFlash: 0,
+          baseSpeed: 24.0, speed: 24.0, distance: 0, score: 0,
           orbStreak: 0, mult: 1, trackOffset: 0,
-          spawnDistAccum: 0, nextWaveGap: 13.5, waveIndex: 0,
-          zoneIdx: 0, stageText:'ด่าน 1 • ป่าเงารัตติกาล', entities: [],
+          spawnDistAccum: 0, nextWaveGap: 24.0, waveIndex: 0,
+          zoneIdx: 0, stageText: 'ด่าน 1 • มหานครแสงตะวัน', entities: [],
           reset() {
-            this.lane = 0; this.x = 0; this.y = 0; this.vy = 0; this.grounded = true;
+            this.lane = 0; this.lanePos = 0; this.prevLane = 0;
+            this.x = 0; this.y = 0; this.vy = 0; this.grounded = true;
             this.slideTimer = 0; this.slashTimer = 0; this.slashCooldown = 0;
-            this.invuln = 0; this.thunderTimer = 0; this.feverTimer = 0; this.shields = 3; this.crystalsBroken = 0;
-            this.graceTimer = 6.0;
-            this.baseSpeed = 22.0; this.speed = 22.0; this.distance = 0; this.score = 0;
+            this.invuln = 0; this.thunderTimer = 0; this.feverTimer = 0;
+            this.shields = 3; this.maxShields = 3; this.coins = 0; this.crystalsBroken = 0;
+            this.graceTimer = 3.0; this.hitFlash = 0;
+            this.baseSpeed = 24.0; this.speed = 24.0; this.distance = 0; this.score = 0;
             this.orbStreak = 0; this.mult = 1; this.trackOffset = 0;
-            this.spawnDistAccum = 0; this.nextWaveGap = 13.5; this.waveIndex = 0;
-            this.zoneIdx = 0; this.stageText = 'ด่าน 1 • ป่าเงารัตติกาล'; this.entities = [];
+            this.spawnDistAccum = 0; this.nextWaveGap = 24.0; this.waveIndex = 0;
+            this.zoneIdx = 0; this.stageText = 'ด่าน 1 • มหานครแสงตะวัน'; this.entities = [];
           }
         }
       };
